@@ -234,6 +234,8 @@ async function openLeadsByStage(companyIds: string[]): Promise<{ rows: { name: s
 export interface LeadStatusRow {
   groupKey: string;
   group: string;
+  /** False for the two catch-all rows, so the screen can print them in the muted ink. */
+  listed: boolean;
   newLeads: number;
   toProspect: number;
   toClient: number;
@@ -301,7 +303,7 @@ export async function leadStatusReport(opts: {
   includeLeads?: boolean;
 }): Promise<{
   rows: LeadStatusRow[];
-  totals: Omit<LeadStatusRow, "groupKey" | "group">;
+  totals: Omit<LeadStatusRow, "groupKey" | "group" | "listed">;
   stages: { name: string; count: number }[];
   detail?: { id: string; name: string; owner: string; stage: string }[];
   leads?: LeadLine[];
@@ -330,9 +332,32 @@ export async function leadStatusReport(opts: {
    * 60 leads and do not know what 17 of them wanted" is the most actionable line on the report.
    */
   const NO_PRODUCT = "";
+  const OFF_LIST = " off-list";
+  /**
+   * ONLY THE PRODUCTS THE FIRM HAS ACTUALLY ADDED GET A ROW OF THEIR OWN.
+   *
+   * The Product box on the lead form is a free-text field with suggestions — somebody may type
+   * past the list, and does. On this database that produced a row called "To add additional
+   * ACTIVITY" and another called "tradename and logo", from one lead whose Product field held a
+   * sentence with a comma in it. A report nobody can read down is not a report.
+   *
+   * So each part is matched against the Product list, case-insensitively, and takes the
+   * catalogue's OWN spelling — which also merges "business setup" with "Business Setup" instead
+   * of printing both.
+   *
+   * Retired products are matched too. A product the firm has stopped selling still sold, and a
+   * report of last year that silently reclassified it would be wrong about last year.
+   *
+   * WHAT DOES NOT MATCH IS NOT DROPPED. It goes to its own row, because "3 leads asked for
+   * something that is not on your product list" is a thing to act on — add the product, or fix
+   * the lead — and hiding it would quietly shrink the report instead.
+   */
+  const catalogue = await prisma.product.findMany({ select: { name: true } });
+  const canonical = new Map(catalogue.map(p => [p.name.trim().toLowerCase(), p.name.trim()]));
   const productsOf = new Map(cos.map(c => {
     const parts = String(c.service ?? "").split(",").map(x => x.trim()).filter(Boolean);
-    return [c.id, parts.length ? [...new Set(parts)] : [NO_PRODUCT]];
+    if (!parts.length) return [c.id, [NO_PRODUCT]];
+    return [c.id, [...new Set(parts.map(x => canonical.get(x.toLowerCase()) ?? OFF_LIST))]];
   }));
 
   // Everything up to the end of the range: the in-range rows are the movements, and the earlier
@@ -350,7 +375,10 @@ export async function leadStatusReport(opts: {
     let r = per.get(groupKey);
     if (!r) per.set(groupKey, (r = {
       groupKey,
-      group: groupKey === NO_PRODUCT ? "No product recorded" : groupKey,
+      group: groupKey === NO_PRODUCT ? "No product recorded"
+        : groupKey === OFF_LIST ? "Not on the product list"
+        : groupKey,
+      listed: groupKey !== NO_PRODUCT && groupKey !== OFF_LIST,
       newLeads: 0, toProspect: 0, toClient: 0, lost: 0, openAtEnd: 0,
     }));
     return r;
@@ -414,8 +442,11 @@ export async function leadStatusReport(opts: {
     .filter(r => r.newLeads || r.toProspect || r.toClient || r.lost || r.openAtEnd)
     // Busiest first; the leads nobody tagged last, where "No deal yet" sits on the stage tally —
     // it is not a product, it is the gap.
+    // The real products first, busiest at the top; the two catch-alls after them, with the leads
+    // nobody tagged at all last of all.
     .sort((a, b) =>
-      (a.groupKey === NO_PRODUCT ? 1 : 0) - (b.groupKey === NO_PRODUCT ? 1 : 0)
+      (a.listed ? 0 : 1) - (b.listed ? 0 : 1)
+      || (a.groupKey === NO_PRODUCT ? 1 : 0) - (b.groupKey === NO_PRODUCT ? 1 : 0)
       || (b.newLeads + b.toClient) - (a.newLeads + a.toClient)
       || a.group.localeCompare(b.group));
 

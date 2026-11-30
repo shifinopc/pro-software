@@ -43872,9 +43872,11 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           // people either trust blindly or ignore; the names are what gets acted on.
           lrRows: rows9.map(r9 => ({
             owner: r9.group,
-            // The leads nobody tagged read as a sentence rather than a product name, and in the
-            // muted ink the rest of this console uses for "nothing recorded".
-            ownerColor: r9.groupKey ? '#1A1523' : '#8C8899',
+            // The two catch-all rows read as a sentence rather than a product name, and in the
+            // muted ink the rest of this console uses for "nothing recorded". `listed` says which
+            // they are — the keys are sentinels and comparing against them here would be a second
+            // copy of a rule the server already owns.
+            ownerColor: r9.listed ? '#1A1523' : '#8C8899',
             newLeads: r9.newLeads, toProspect: r9.toProspect, toClient: r9.toClient,
             lost: r9.lost, openAtEnd: r9.openAtEnd,
             lostColor: r9.lost > 0 ? '#B42318' : '#C9C6D2',
@@ -43912,7 +43914,8 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
             ? ('Lifecycle history begins ' + _dmy9(D9.since) + '. A range starting before that is unrecorded, not empty.')
             : '',
           lrShowSince: !!(D9 && D9.since && D9.since > from9),
-          lrNote: 'Grouped by the product on the lead today — nothing dates changes to that field, so this is what they are asking for now, not what they asked for then. '
+          lrNote: 'One row per product on your Products list. The Product box on a lead takes free text, so anything typed past that list is counted under "Not on the product list" rather than given a row of its own — open it to see which leads, then either add the product or correct the lead. '
+            + 'Grouped by the product on the lead today — nothing dates changes to that field, so this is what they are asking for now, not what they asked for then. '
             + 'Each client counts once per column however often it moved. "Still open" is its state as at the end date, not today. '
             + 'The STATUS of a lead is its pipeline stage; every new lead enters the board as it is captured, and "No deal yet" is what is left of the ones captured before that. '
             + 'The rate is conversions IN the period over leads that arrived in it, so a client who arrived earlier can push it over 100%; it is a pace, not a cohort. Shown only from five leads up.',
