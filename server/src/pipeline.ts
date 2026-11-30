@@ -793,3 +793,39 @@ export async function ensureLeadDeal(companyId: string, opts: { actorId?: string
     return null;
   }
 }
+
+/**
+ * THE DEAL KNOWS WHAT IS BEING SOLD. THE CLIENT ROW DID NOT.
+ *
+ * `Company.service` is the Product column on Leads and on Clients, and it had exactly one source:
+ * somebody typing it into the box on the lead form or on Add client. Nothing ever copied it from
+ * the deal — so a company that arrived lead → deal → quotation → invoiced → client, which is the
+ * ordinary route and the one the app automates end to end, became a client with the column blank
+ * while its own deal named the product all along.
+ *
+ * Measured on this database: 18 companies carried no product, 1 of them had a deal that named one.
+ * That one is the bug; the other 17 were added by hand with the box left empty, which is a
+ * different problem and not one code can answer.
+ *
+ * NEVER OVERWRITES. A company can buy several things and a deal is one of them, so an answer
+ * already on the row — typed by somebody, or carried here by an earlier deal — always wins. This
+ * fills a blank and nothing else.
+ *
+ * NEVER FATAL. The deal is saved either way: a client row that cannot name its product is the
+ * state we are leaving behind, not a reason to refuse the deal that would have fixed it.
+ */
+export async function fillCompanyProduct(companyId: string | null | undefined, productId: string | null | undefined): Promise<void> {
+  if (!companyId || !productId) return;
+  try {
+    const co = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true, service: true } });
+    // Blank only. "" and null are the same answer here and both mean nobody has said.
+    if (!co || String(co.service ?? "").trim()) return;
+    const prod = await prisma.product.findUnique({ where: { id: productId }, select: { name: true } });
+    const name = String(prod?.name ?? "").trim();
+    // The column holds the product's NAME as free text, not its id — the Product box is a
+    // multi-select of names people may type past, which is why there is no foreign key here.
+    if (name) await prisma.company.update({ where: { id: co.id }, data: { service: name } });
+  } catch (e: any) {
+    console.error("[deals] could not carry the product onto the company", companyId, e?.message ?? e);
+  }
+}

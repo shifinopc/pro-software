@@ -17,7 +17,7 @@ import { workflowRouter, resolveStaffByName, mayHandOver } from "./workflow.js";
 import { validate, LIFECYCLES, ACTIVE_CLIENT, NON_CLIENT, INDIVIDUAL, contactProblem, billingAmountProblem } from "./validate.js";
 import { reAddressOnRename } from "./companyname.js";
 import { addContact, editContact, setPrimaryContact, removeContact, syncPrimaryContact } from "./contacts.js";
-import { stagesFor, validateStages, boardFor, withMoney, statusOf, applyStageFollowUp, openDealFor, dealForAddonRequest, closeAddonDeal, recordTransition, stageAnalytics, promoteOnDeal } from "./pipeline.js";
+import { stagesFor, validateStages, boardFor, withMoney, statusOf, applyStageFollowUp, openDealFor, dealForAddonRequest, closeAddonDeal, recordTransition, stageAnalytics, promoteOnDeal, fillCompanyProduct } from "./pipeline.js";
 import { crmDashboard } from "./crmdashboard.js";
 import { recordLifecycle, lifecycleAnalytics, campaignPerformance, leadStatusReport } from "./lifecycle.js";
 import { leadStatusWorkbook } from "./leadworkbook.js";
@@ -3997,6 +3997,8 @@ app.post("/api/opportunities", requireAuth, requireStaff, requireWriteRole, asyn
     await prisma.company.update({ where: { id: co.id }, data: { ownerId: created.ownerId } })
       .catch(e => console.error("[deals] could not claim unassigned lead", co.id, e?.message ?? e));
   }
+  // What the deal sells is what the company is buying — put it on the row the Product column reads.
+  await fillCompanyProduct(co.id, created.productId);
   logActivity({ type: "sales", message: `Deal opened: ${created.title} (${co.name})`, user: (req as any).auth?.email });
   res.status(201).json(await withMoney(created as any));
 });
@@ -4075,6 +4077,9 @@ app.put("/api/opportunities/:id", requireAuth, requireStaff, requireWriteRole, a
       }
     } catch (e: any) { console.error("[deals] could not carry the service onto the quotation:", e?.message ?? e); }
   }
+  // And here too: a deal opened without a product and given one on the next edit is the same
+  // moment one step along, and openDealFor creates plenty of deals with none.
+  await fillCompanyProduct(updated.companyId, updated.productId);
   res.json(await withMoney(updated as any));
 });
 
