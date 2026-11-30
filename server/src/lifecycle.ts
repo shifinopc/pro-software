@@ -348,16 +348,24 @@ export async function leadStatusReport(opts: {
    * Retired products are matched too. A product the firm has stopped selling still sold, and a
    * report of last year that silently reclassified it would be wrong about last year.
    *
-   * WHAT DOES NOT MATCH IS NOT DROPPED. It goes to its own row, because "3 leads asked for
-   * something that is not on your product list" is a thing to act on — add the product, or fix
-   * the lead — and hiding it would quietly shrink the report instead.
+   * WHAT DOES NOT MATCH GOES TO "OTHER", when the firm has an Other. That entry is on the list
+   * precisely for the work that is not one of the named few, so a lead whose box reads "Zatca
+   * Assessment" is an Other sale — not a defect to be shown in a row of its own. The report then
+   * speaks the firm's own vocabulary: the products on the list, and "Not set", which is the same
+   * pair of words the Leads screen's product filter uses.
+   *
+   * Only when there is no Other to fold into does the off-list row appear, because inventing a
+   * product name for a firm that has not got one would be worse than an extra row. Nothing is
+   * ever dropped either way: a lead the total counts has to be on a row somebody can open, or
+   * the column stops adding up to the figure under it and the report stops being believed.
    */
   const catalogue = await prisma.product.findMany({ select: { name: true } });
   const canonical = new Map(catalogue.map(p => [p.name.trim().toLowerCase(), p.name.trim()]));
+  const OTHER = canonical.get("other") ?? null;
   const productsOf = new Map(cos.map(c => {
     const parts = String(c.service ?? "").split(",").map(x => x.trim()).filter(Boolean);
     if (!parts.length) return [c.id, [NO_PRODUCT]];
-    return [c.id, [...new Set(parts.map(x => canonical.get(x.toLowerCase()) ?? OFF_LIST))]];
+    return [c.id, [...new Set(parts.map(x => canonical.get(x.toLowerCase()) ?? OTHER ?? OFF_LIST))]];
   }));
 
   // Everything up to the end of the range: the in-range rows are the movements, and the earlier
@@ -375,7 +383,9 @@ export async function leadStatusReport(opts: {
     let r = per.get(groupKey);
     if (!r) per.set(groupKey, (r = {
       groupKey,
-      group: groupKey === NO_PRODUCT ? "No product recorded"
+      // "Not set" rather than a sentence of our own: it is what the Leads screen's product filter
+      // calls the same leads, and one name for one thing is worth more than a better name.
+      group: groupKey === NO_PRODUCT ? "Not set"
         : groupKey === OFF_LIST ? "Not on the product list"
         : groupKey,
       listed: groupKey !== NO_PRODUCT && groupKey !== OFF_LIST,

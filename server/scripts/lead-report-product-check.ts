@@ -38,7 +38,7 @@ async function arrive(name: string, service: string | null) {
 async function main() {
   await prisma.company.deleteMany({ where: { name: { startsWith: TAG } } });
   // The rows are named from the Product list, so the check needs one to match against.
-  for (const name of ["Auditing", "PRO"]) {
+  for (const name of ["Auditing", "PRO", "Other"]) {
     if (!(await prisma.product.findFirst({ where: { name } }))) await prisma.product.create({ data: { name } });
   }
 
@@ -59,26 +59,33 @@ async function main() {
 
   // ONLY WHAT IS ON THE PRODUCT LIST GETS A ROW. Nothing else may appear as a product name.
   const named = rep.rows.filter(r => r.listed).map(r => r.groupKey).sort();
-  assert.deepEqual(named, ["Auditing", "PRO"], "only products on the list may have a row of their own");
+  assert.deepEqual(named, ["Auditing", "Other", "PRO"], "only products on the list may have a row of their own");
   assert.ok(!rep.rows.some(r => r.groupKey === "tradename and logo"), "free text must never become a product row");
+  // Every row is either a product the firm configured, or "Not set". No third kind of row.
+  for (const r of rep.rows) {
+    assert.ok(r.listed || r.group === "Not set", `unexpected row "${r.group}" — the report speaks the product list's vocabulary`);
+  }
 
   // Matched case-insensitively and printed in the catalogue's own spelling.
   assert.equal(by.get("Auditing")?.newLeads, 3, "'aUdItInG' belongs with 'Auditing', not beside it");
   assert.ok(!by.has("aUdItInG"), "a case variant must not get a row of its own");
 
-  // Unrecognised text is kept and counted, in a row that says what it is.
-  const off = rep.rows.find(r => r.group === "Not on the product list");
-  assert.ok(off, "a lead naming something off the list must still be counted somewhere");
-  assert.equal(off!.newLeads, 1, "the one lead that typed past the list");
-  assert.equal(off!.listed, false);
+  // Unrecognised text is an OTHER sale, not a row of its own: "Other" is on the list precisely
+  // for the work that is not one of the named few.
+  assert.ok(!rep.rows.some(r => r.group === "Not on the product list"), "with an Other on the list there is nothing to put in an off-list row");
+  assert.equal(by.get("Other")?.newLeads, 1, "the lead that typed past the list counts as Other");
+  assert.equal(by.get("Other")?.listed, true);
+  // Both halves of that lead's box land somewhere, and only once: "Zatca Assessment" and
+  // "tradename and logo" are two unlisted parts of ONE lead, not two Other sales.
+  assert.equal(by.get("Other")?.openAtEnd, 1);
 
   // One lead, one product.
   assert.equal(by.get("PRO")?.newLeads, 1, "PRO should hold only the lead that named it");
   assert.equal(by.get("Auditing")?.listed, true);
   // Untagged leads are a row, not a gap — and whitespace is untagged.
-  assert.equal(by.get("")?.newLeads, 2, "a null and a whitespace-only product are both 'no product'");
+  assert.equal(by.get("")?.newLeads, 2, "a null and a whitespace-only product are both 'Not set'");
   assert.equal(by.get("")?.listed, false);
-  assert.equal(by.get("")?.group, "No product recorded");
+  assert.equal(by.get("")?.group, "Not set");
 
   // THE LINE THIS FILE EXISTS FOR. Rows sum to 5; there are 4 leads.
   const summed = rep.rows.reduce((a, r) => a + r.newLeads, 0);
@@ -91,7 +98,7 @@ async function main() {
   assert.equal(by.get("Auditing")?.openAtEnd, 3);
 
   // The untagged row sorts last — it is the gap, not a product.
-  assert.equal(rep.rows[rep.rows.length - 1].groupKey, "", "'No product recorded' belongs at the bottom");
+  assert.equal(rep.rows[rep.rows.length - 1].groupKey, "", "'Not set' belongs at the bottom");
 
   // The drill-down asks the same function, so it cannot disagree with the number it opened from.
   const drill = await leadStatusReport({ from: FROM, to: TO, companyIds: ids, detailFor: { group: "PRO", bucket: "newLeads" } });
