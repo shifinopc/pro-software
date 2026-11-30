@@ -802,9 +802,39 @@ export function actionOf(method: string, path: string): PermAction {
   return EDIT_SUFFIX.some(s => p.endsWith(s) || p.includes(s + "/")) ? "Edit" : "Create";
 }
 
+/**
+ * SETTINGS ANY STAFF USER MAY READ — AND ONLY READ.
+ *
+ * `/api/settings` maps to Organisation, which is right for every one of these as a WRITE and wrong
+ * for four of them as a read. They are not settings in the sense the grid means; they are the
+ * reference data the console renders with, and a user who may open a quotation at all needs them
+ * to see the same quotation an admin sees.
+ *
+ * What it cost while they were gated, measured on a sales role: every settings key answered 403,
+ * so the quotation composer showed no saved payment-term sets — a salesperson got a blank stage
+ * row to fill in by hand while an admin got the firm's own schedules in a picker, on the same
+ * quotation. `printLayout` and `printBranding` were the same bug one step along: the documents
+ * that role sends would have been rendered without the firm's letterhead, colours and footer.
+ *
+ * NONE of these says anything a reader is not already looking at. `org` is the firm's own name and
+ * tax number, printed on every document; the two print keys are a logo and a footer; `paymentTerms`
+ * is the schedule being offered to the client. Nothing here is personal data and nothing is a
+ * security posture — `security`, `perms`, `roles`, `notifRules` and the rest stay exactly as gated
+ * as they were.
+ *
+ * READ ONLY. A PUT to the same path still resolves to Organisation.Edit, so this widens what can be
+ * seen and nothing at all about what can be changed. scripts/settings-read-gate-check.ts holds
+ * both halves of that to its face.
+ */
+const SETTINGS_READ_OPEN = new Set(["org", "printLayout", "printBranding", "paymentTerms"]);
+const SETTINGS_KEY = /^\/api\/settings\/([A-Za-z0-9_-]+)$/;
+
 /** null → this route is not governed by the matrix and keeps whatever gate it already had. */
 export function permFor(method: string, path: string): { module: PermModule; action: PermAction } | null {
   if (isExempt(path)) return null;
+  // Read-only reference data, above. `requireStaff` still stands; only the matrix stands aside.
+  const m0 = (method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD") && SETTINGS_KEY.exec(path);
+  if (m0 && SETTINGS_READ_OPEN.has(m0[1])) return null;
   const mod = moduleOf(path);
   if (!mod) return null;
   return { module: mod, action: actionOf(method, path) };
