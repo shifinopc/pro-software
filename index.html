@@ -618,6 +618,19 @@
      an inline background outranks any class. */
   .tbl-row:hover{background:#FBF8FF !important; box-shadow:inset 3px 0 0 #7C00FF;}
   .tbl-row:last-child{border-bottom:none;}
+  /* THE COMPANY COLUMN STAYS PUT WHEN THE TABLE IS SCROLLED SIDEWAYS.
+     Thirteen columns fit a laptop and narrow below it; at the point where they stop fitting the
+     page scrolls horizontally, and a table of phone numbers with no names against them is
+     unreadable. `left:0` sticks against the PAGE's own scrollport — there is deliberately no
+     scrolling box around this table, so the column header can go on sticking to the page.
+     It needs its own background or the columns it holds still slide visibly underneath, and its
+     own hover rule because the row's tint is painted on the ROW, which this cell now covers.
+     The 120px floor on the column is the other half: without one the name column takes an fr
+     share that can fall below a single character, and `break-word` then sets the name one letter
+     per line — a 623px row, measured. 120 is low enough that it only binds under about 1200px,
+     where every column is already squeezed. */
+  .ld-stick{position:sticky; left:0; z-index:2; background:#fff;}
+  .tbl-row:hover .ld-stick{background:#FBF8FF;}
   /* Rows arrive one after another, 70ms apart, the way the clients list already did. The delay is
      per row and capped at fifteen, so a long page does not end in a wait. */
   .tbl-row{animation:clRowIn .6s cubic-bezier(.22,1,.36,1) both;}
@@ -8644,14 +8657,14 @@
                box that never moves while the page carried it away. Same trade the clients list
                takes — thirteen columns fit a laptop and narrow below that. -->
           <div><div>
-          <div style="position:sticky; top:0; z-index:3; background:#fff; display:grid; grid-template-columns:26px minmax(0,1.2fr) minmax(0,.9fr) 84px minmax(0,1.05fr) minmax(0,.9fr) minmax(0,1.3fr) 112px minmax(0,1fr) 44px 76px minmax(0,.95fr) 150px; gap:8px; padding:10px 14px 8px; font-size:10px; font-weight:700; color:#A9A6B4; text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid #F0EDF6;"><span onClick="{{ ldToggleAll }}" title="Select all" style="cursor:pointer; color:{{ ldAllFg }}; font-size:12px;">{{ ldAllMark }}</span><span>Company</span><span>Website</span><span>City</span><span>Contact</span><span>Role</span><span>Email</span><span>Phone</span><span>Product</span><span style="text-align:right;">Score</span><span>Stage</span><span>Managed by</span><span></span></div>
+          <div style="position:sticky; top:0; z-index:3; background:#fff; display:grid; grid-template-columns:26px minmax(120px,1.3fr) 58px minmax(0,.9fr) 84px minmax(0,1.05fr) minmax(0,.9fr) minmax(0,1.3fr) 112px minmax(0,1fr) 44px 76px minmax(0,.95fr) 150px; gap:8px; padding:10px 14px 8px; font-size:10px; font-weight:700; color:#A9A6B4; text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid #F0EDF6;"><span onClick="{{ ldToggleAll }}" title="Select all" style="cursor:pointer; color:{{ ldAllFg }}; font-size:12px;">{{ ldAllMark }}</span><span class="ld-stick" style="padding-left:14px; margin-left:-14px;">Company</span><span>How hot</span><span>Website</span><span>City</span><span>Contact</span><span>Role</span><span>Email</span><span>Phone</span><span>Product</span><span style="text-align:right;">Score</span><span>Stage</span><span>Managed by</span><span></span></div>
           <sc-for list="{{ ldRows }}" as="l" hint-placeholder-count="4">
-            <div class="tbl-row" style="animation-delay:{{ l.rowDelay }}; display:grid; grid-template-columns:26px minmax(0,1.2fr) minmax(0,.9fr) 84px minmax(0,1.05fr) minmax(0,.9fr) minmax(0,1.3fr) 112px minmax(0,1fr) 44px 76px minmax(0,.95fr) 150px; gap:8px; align-items:center; padding:7px 14px; border-bottom:1px solid #F6F3FA; font-size:11px;">
+            <div class="tbl-row" style="animation-delay:{{ l.rowDelay }}; display:grid; grid-template-columns:26px minmax(120px,1.3fr) 58px minmax(0,.9fr) 84px minmax(0,1.05fr) minmax(0,.9fr) minmax(0,1.3fr) 112px minmax(0,1fr) 44px 76px minmax(0,.95fr) 150px; gap:8px; align-items:center; padding:7px 14px; border-bottom:1px solid #F6F3FA; font-size:11px;">
               <span onClick="{{ l.toggle }}" title="Select" style="cursor:pointer; color:{{ l.tickFg }}; font-size:12px;">{{ l.tick }}</span>
 
               <!-- Company. The facts a single line cannot hold — industry, city, when it arrived,
                    which campaign brought it — are in the tooltip rather than gone. -->
-              <div onClick="{{ l.open }}" title="{{ l.rowTip }}" style="min-width:0; cursor:pointer; display:flex; align-items:center; gap:9px;">
+              <div onClick="{{ l.open }}" title="{{ l.rowTip }}" class="ld-stick" style="min-width:0; cursor:pointer; display:flex; align-items:center; gap:9px; padding-left:14px; margin-left:-14px;">
                 <!-- The company's own mark when the lookup found one, the initials tile when it
                      did not. A BACKGROUND IMAGE rather than an <img>: this runtime strips onerror,
                      so a broken <img> would show the browser's torn-page glyph in every row it
@@ -8665,23 +8678,41 @@
                     <span role="img" aria-label="Company logo" style="position:absolute; inset:0; border-radius:7px; border:1px solid #F0EDF6; background:#fff center/contain no-repeat; background-image:url('{{ l.logo }}');"></span>
                   </sc-if>
                 </span>
-                <span style="font-weight:600; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" style-hover="color:#7C00FF;">{{ l.name }}</span>
+                <!-- WRAPS RATHER THAN CLIPS. A truncated company name is the one cell on this row
+                     that cannot be guessed from its neighbours — "Technology G…" and "Technology
+                     Gulf…" are two different leads — so the row grows a line instead.
+                     `break-word`, NOT `anywhere`: `anywhere` also lets the column's min-content
+                     width fall to a single character, and against `minmax(0,…)` the browser
+                     duly gave it one — a 623px row forty letters tall, one letter per line. -->
+                <span style="font-weight:600; min-width:0; white-space:normal; overflow-wrap:break-word; line-height:1.35;" style-hover="color:#7C00FF;">{{ l.name }}</span>
                 <!-- Why this row is in the Idle tab, on the row — as a word, not a pill. -->
                 <sc-if value="{{ l.isIdle }}" hint-placeholder-val="{{ false }}">
                   <span title="Nothing logged and no deal for this long" style="flex-shrink:0; font-size:10px; color:{{ l.idleColor }};">{{ l.idleLabel }}</span>
                 </sc-if>
-                <!-- How hot, in the same slot and the same voice as the idle label. Three fixed
-                     flags because a bound colour freezes here; see the row builder's note. -->
+              </div>
+
+              <!-- HOW HOT, IN A COLUMN OF ITS OWN. It sat inside the name cell and was one of the
+                   two things squeezing the company name into an ellipsis; a column also lets the
+                   eye run down it, which is the whole point of a rating.
+                   Three fixed flags rather than one word with a bound colour — this runtime folds
+                   a near-static style attribute into a shared class and the colour then freezes on
+                   whichever row rendered first. -->
+              <span style="min-width:0;">
                 <sc-if value="{{ l.isHot9 }}" hint-placeholder-val="{{ false }}">
-                  <span title="{{ l.bandTip9 }}" style="flex-shrink:0; font-size:9px; font-weight:700; color:#C0353A; background:#FDECEC; padding:2px 8px; border-radius:99px; cursor:help;">Hot</span>
+                  <span title="{{ l.bandTip9 }}" style="font-size:9px; font-weight:700; color:#C0353A; background:#FDECEC; padding:2px 8px; border-radius:99px; cursor:help;">Hot</span>
                 </sc-if>
                 <sc-if value="{{ l.isWarm9 }}" hint-placeholder-val="{{ false }}">
-                  <span title="{{ l.bandTip9 }}" style="flex-shrink:0; font-size:9px; font-weight:700; color:#B7791F; background:#FFF6E5; padding:2px 8px; border-radius:99px; cursor:help;">Warm</span>
+                  <span title="{{ l.bandTip9 }}" style="font-size:9px; font-weight:700; color:#B7791F; background:#FFF6E5; padding:2px 8px; border-radius:99px; cursor:help;">Warm</span>
                 </sc-if>
                 <sc-if value="{{ l.isCold9 }}" hint-placeholder-val="{{ false }}">
-                  <span title="{{ l.bandTip9 }}" style="flex-shrink:0; font-size:9px; font-weight:700; color:#6F6C7A; background:#F3F1F7; padding:2px 8px; border-radius:99px; cursor:help;">Cold</span>
+                  <span title="{{ l.bandTip9 }}" style="font-size:9px; font-weight:700; color:#6F6C7A; background:#F3F1F7; padding:2px 8px; border-radius:99px; cursor:help;">Cold</span>
                 </sc-if>
-              </div>
+                <!-- Nothing judged and nothing scored is a real state, and a blank cell says it
+                     better than a fourth word would. -->
+                <sc-if value="{{ l.bandNone9 }}" hint-placeholder-val="{{ false }}">
+                  <span style="color:#D8D5E0;">—</span>
+                </sc-if>
+              </span>
 
               <sc-if value="{{ l.siteShown }}" hint-placeholder-val="{{ true }}">
                 <span onClick="{{ l.siteOpen }}" title="{{ l.siteTitle }}" style="min-width:0; color:#7C00FF; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" style-hover="text-decoration:underline;">{{ l.site }}</span>
@@ -50414,6 +50445,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           isHot9: _bandOf9(l) === 'hot',
           isWarm9: _bandOf9(l) === 'warm',
           isCold9: _bandOf9(l) === 'cold',
+          bandNone9: _bandOf9(l) == null,
           // Whose judgement it is. A person's call and the scorer's guess are not the same claim,
           // and the row should not present them as one.
           bandTip9: _bandIsMine9(l)
