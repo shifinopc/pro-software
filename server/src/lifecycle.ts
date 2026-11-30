@@ -182,6 +182,8 @@ export async function lifecycleAnalytics(scope: { companyIds?: string[] | null }
 /** One lead, as the spreadsheet prints it. */
 export type LeadLine = {
   name: string; owner: string; lifecycle: string; stage: string;
+  /** What they came for, as the lead carries it — the whole list, not one of them. */
+  product: string;
   deal: string; valueMinor: number | null; currency: string;
   source: string; campaign: string; city: string; phone: string; email: string;
   /** What the period did to it — the movement this lead was counted in, in words. */
@@ -222,10 +224,16 @@ async function openLeadsByStage(companyIds: string[]): Promise<{ rows: { name: s
   return { rows, byStage };
 }
 
-/** One line of the lead status report. */
+/**
+ * One line of the lead status report — one PRODUCT, not one salesperson.
+ *
+ * `groupKey` is the product exactly as the lead carries it, and `group` is what the screen prints.
+ * They differ only for the leads that name no product at all, where the key is "" and the label is
+ * a sentence.
+ */
 export interface LeadStatusRow {
-  ownerId: string | null;
-  owner: string;
+  groupKey: string;
+  group: string;
   newLeads: number;
   toProspect: number;
   toClient: number;
@@ -234,7 +242,7 @@ export interface LeadStatusRow {
 }
 
 /**
- * WHAT HAPPENED TO THE LEADS, BETWEEN TWO DATES, PER SALESPERSON.
+ * WHAT HAPPENED TO THE LEADS, BETWEEN TWO DATES, PER PRODUCT.
  *
  * `lifecycleAnalytics` above answers "where does the book stand today"; this answers the question
  * a manager actually asks in a meeting — how many came in last month, how many moved, how many we
@@ -252,10 +260,22 @@ export interface LeadStatusRow {
  *                 company's current lifecycle. Asking "how many were open in March" of today's
  *                 column answers a different question and silently rewrites history every day.
  *
- * `owner` is the company's CURRENT owner, not whoever held it at the time. OwnerHistory exists and
- * could date this properly; it is not read here because the ordinary case is a lead that never
- * changes hands, and a second as-at join is cost for a correction that is usually zero. A report
- * run after a book is handed over will credit the new owner — the screen says so.
+ * GROUPED BY WHAT THEY CAME FOR. The question this answers is which SERVICE is bringing leads in
+ * and which is converting them — "Auditing brought 130 leads and closed 4" is a decision about
+ * where to spend next quarter. Grouped by salesperson it answered a different question, about
+ * people rather than about the business, and the firm asked for this one.
+ *
+ * `Company.service` holds a COMMA-SEPARATED list, because a lead wanting company formation usually
+ * wants the PRO work after it. Split here exactly as the Leads screen's product filter splits it,
+ * so a lead that appears under "Business Setup" in the filter appears under it here.
+ *
+ * WHICH MEANS THE ROWS CAN ADD UP TO MORE THAN THE TOTAL, and that is correct: one lead wanting
+ * two things is one lead and two opportunities to sell. So the totals are counted over DISTINCT
+ * COMPANIES as the pass runs, never by summing the rows — a footer that is the sum of a column it
+ * does not match is how a report stops being believed.
+ *
+ * The product is the one on the lead TODAY, not as at the end of the range. Nothing dates changes
+ * to that field, and inventing a history for it would be a bigger lie than the one it fixed.
  */
 export async function leadStatusReport(opts: {
   from: string;
@@ -266,9 +286,10 @@ export async function leadStatusReport(opts: {
   /**
    * WHICH COMPANIES ARE BEHIND ONE NUMBER. Asked of the SAME function that produced the number,
    * not a second query with the rules written out again — that is how a drill-down comes to
-   * disagree with the total it was opened from. `owner` is a user id, or "unassigned".
+   * disagree with the total it was opened from. `group` is a product name, "" for the leads that
+   * name none, or "all" for the TOTAL row.
    */
-  detailFor?: { owner: string | null; bucket: string } | null;
+  detailFor?: { group: string | null; bucket: string } | null;
   /**
    * EVERY LEAD, ONE ROW EACH — not just the counts.
    *
@@ -280,7 +301,7 @@ export async function leadStatusReport(opts: {
   includeLeads?: boolean;
 }): Promise<{
   rows: LeadStatusRow[];
-  totals: Omit<LeadStatusRow, "ownerId" | "owner">;
+  totals: Omit<LeadStatusRow, "groupKey" | "group">;
   stages: { name: string; count: number }[];
   detail?: { id: string; name: string; owner: string; stage: string }[];
   leads?: LeadLine[];
@@ -297,12 +318,22 @@ export async function leadStatusReport(opts: {
       ...(opts.source ? { source: opts.source } : {}),
       ...(opts.campaign ? { campaign: opts.campaign } : {}),
     },
-    select: { id: true, ownerId: true },
+    select: { id: true, ownerId: true, service: true },
   });
   if (!cos.length) {
     return { rows: [], totals: { newLeads: 0, toProspect: 0, toClient: 0, lost: 0, openAtEnd: 0 }, stages: [], from, to, since: null };
   }
   const ownerOf = new Map(cos.map(c => [c.id, c.ownerId ?? null]));
+  /**
+   * The products one lead wants. The same split the Leads screen's filter uses, so the two agree.
+   * Always at least one entry: a lead nobody has tagged is a row of its own, not a gap — "we took
+   * 60 leads and do not know what 17 of them wanted" is the most actionable line on the report.
+   */
+  const NO_PRODUCT = "";
+  const productsOf = new Map(cos.map(c => {
+    const parts = String(c.service ?? "").split(",").map(x => x.trim()).filter(Boolean);
+    return [c.id, parts.length ? [...new Set(parts)] : [NO_PRODUCT]];
+  }));
 
   // Everything up to the end of the range: the in-range rows are the movements, and the earlier
   // ones are what each company's state at the end of the range is reconstructed from.
@@ -314,19 +345,25 @@ export async function leadStatusReport(opts: {
 
   const stateAtEnd = new Map<string, string>();
   const seen = new Set<string>();                       // `${companyId}|${bucket}` — once each
-  const per = new Map<string | null, LeadStatusRow>();
-  const line = (ownerId: string | null) => {
-    let r = per.get(ownerId);
-    if (!r) per.set(ownerId, (r = { ownerId, owner: "", newLeads: 0, toProspect: 0, toClient: 0, lost: 0, openAtEnd: 0 }));
+  const per = new Map<string, LeadStatusRow>();
+  const line = (groupKey: string) => {
+    let r = per.get(groupKey);
+    if (!r) per.set(groupKey, (r = {
+      groupKey,
+      group: groupKey === NO_PRODUCT ? "No product recorded" : groupKey,
+      newLeads: 0, toProspect: 0, toClient: 0, lost: 0, openAtEnd: 0,
+    }));
     return r;
   };
+  // Counted over DISTINCT COMPANIES while the pass runs, not summed from the rows afterwards: a
+  // lead wanting two products is on two rows and is still one lead.
+  const totals = { newLeads: 0, toProspect: 0, toClient: 0, lost: 0, openAtEnd: 0 };
   const want = opts.detailFor ?? null;
   const picked = new Set<string>();
   const wanted = (companyId: string, bucket: string) => {
     if (!want || want.bucket !== bucket) return;
-    const owner = ownerOf.get(companyId) ?? null;
-    // "all" is the TOTAL row — every owner, including the unassigned.
-    if (want.owner === "all" || (want.owner === "unassigned" ? owner === null : owner === want.owner)) picked.add(companyId);
+    // "all" is the TOTAL row — every product, and the ones with none.
+    if (want.group === "all" || (productsOf.get(companyId) ?? []).includes(String(want.group ?? ""))) picked.add(companyId);
   };
   // What the period did to each company, in the order it did it — the words the per-lead sheet
   // prints. Recorded HERE, where the counting happens, so a lead that reads "Became a client"
@@ -339,7 +376,9 @@ export async function leadStatusReport(opts: {
     const key = `${companyId}|${bucket}`;
     if (seen.has(key)) return;
     seen.add(key);
-    line(ownerOf.get(companyId) ?? null)[bucket]++;
+    // Every product this lead named, and the total exactly once.
+    for (const prod of productsOf.get(companyId) ?? [NO_PRODUCT]) line(prod)[bucket]++;
+    totals[bucket]++;
     moved.set(companyId, [...(moved.get(companyId) ?? []), MOVE_WORD[bucket]]);
     wanted(companyId, bucket);
   };
@@ -354,25 +393,31 @@ export async function leadStatusReport(opts: {
     else if (r.toLifecycle === "lost") once(r.companyId, "lost");
   }
   for (const [companyId, state] of stateAtEnd) {
-    if (state === "lead" || state === "prospect") { line(ownerOf.get(companyId) ?? null).openAtEnd++; wanted(companyId, "openAtEnd"); }
+    if (state !== "lead" && state !== "prospect") continue;
+    for (const prod of productsOf.get(companyId) ?? [NO_PRODUCT]) line(prod).openAtEnd++;
+    totals.openAtEnd++;
+    wanted(companyId, "openAtEnd");
   }
 
-  const ids = [...per.keys()].filter(Boolean) as string[];
-  const users = ids.length
-    ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
+  // Owners are still named on the per-lead sheet below, so their names are still needed — they are
+  // no longer what the report is grouped BY.
+  const ownerIds = [...new Set([...ownerOf.values()].filter(Boolean))] as string[];
+  const users = ownerIds.length
+    ? await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true } })
     : [];
   const nameOf = new Map(users.map(u => [u.id, u.name]));
 
-  const out = [...per.values()].map(r => ({ ...r, owner: r.ownerId ? (nameOf.get(r.ownerId) ?? "Someone who has left") : "Unassigned" }))
-    // Busiest first, and the people with nothing in the period last rather than absent: a rep with
-    // a row of zeros is a fact about the period, and dropping them hides it.
+  const out = [...per.values()]
+    // A product with nothing at all in the period is not printed. Unlike a salesperson, whose row
+    // of zeros was itself the point, a product nobody asked for this month is noise on a list that
+    // grows every time somebody types a new one into the box.
     .filter(r => r.newLeads || r.toProspect || r.toClient || r.lost || r.openAtEnd)
-    .sort((a, b) => (b.newLeads + b.toClient) - (a.newLeads + a.toClient) || a.owner.localeCompare(b.owner));
-
-  const totals = out.reduce((t, r) => ({
-    newLeads: t.newLeads + r.newLeads, toProspect: t.toProspect + r.toProspect,
-    toClient: t.toClient + r.toClient, lost: t.lost + r.lost, openAtEnd: t.openAtEnd + r.openAtEnd,
-  }), { newLeads: 0, toProspect: 0, toClient: 0, lost: 0, openAtEnd: 0 });
+    // Busiest first; the leads nobody tagged last, where "No deal yet" sits on the stage tally —
+    // it is not a product, it is the gap.
+    .sort((a, b) =>
+      (a.groupKey === NO_PRODUCT ? 1 : 0) - (b.groupKey === NO_PRODUCT ? 1 : 0)
+      || (b.newLeads + b.toClient) - (a.newLeads + a.toClient)
+      || a.group.localeCompare(b.group));
 
   // The day the history starts. A report that begins before it cannot be read as a whole truth,
   // and saying so on the screen is cheaper than everyone learning it the hard way.
@@ -382,8 +427,7 @@ export async function leadStatusReport(opts: {
   // A stage cell drills down too: "stage:Quoted" is 15 companies, and which 15 is the question.
   if (want?.bucket.startsWith("stage:")) {
     for (const id of byStage.byStage.get(want.bucket.slice(6)) ?? []) {
-      const owner = ownerOf.get(id) ?? null;
-      if (want.owner === "all" || (want.owner === "unassigned" ? owner === null : owner === want.owner)) picked.add(id);
+      if (want.group === "all" || (productsOf.get(id) ?? []).includes(String(want.group ?? ""))) picked.add(id);
     }
   }
 
@@ -468,6 +512,9 @@ export async function leadStatusReport(opts: {
       return {
         name: c.name,
         owner: c.ownerId ? (nameOf.get(c.ownerId) ?? "Someone who has left") : "Unassigned",
+        // The whole list on the lead, not split: this sheet is one row per LEAD, and splitting
+        // here would print the same company twice to agree with a summary that counts it once.
+        product: (productsOf.get(c.id) ?? []).filter(Boolean).join(", "),
         lifecycle: LIFE[String(c.lifecycle)] ?? String(c.lifecycle ?? ""),
         stage: c.lifecycle === "client" ? "Client"
           : c.lifecycle === "lost" ? "Lost"

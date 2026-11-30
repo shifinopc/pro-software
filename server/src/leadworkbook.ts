@@ -68,21 +68,21 @@ export async function leadStatusWorkbook(rep: Report, from: string, to: string) 
     const leads = rep.leads ?? [];
     const ws = wb.addWorksheet("Leads", { properties: { defaultRowHeight: 17 } });
     ws.columns = [
-      { key: "name", width: 34 }, { key: "owner", width: 18 }, { key: "lifecycle", width: 11 },
+      { key: "name", width: 34 }, { key: "product", width: 22 }, { key: "owner", width: 18 }, { key: "lifecycle", width: 11 },
       { key: "stage", width: 15 }, { key: "movement", width: 22 }, { key: "deal", width: 28 },
       { key: "value", width: 14 }, { key: "source", width: 16 }, { key: "campaign", width: 16 },
       { key: "city", width: 14 }, { key: "phone", width: 17 }, { key: "email", width: 26 },
       { key: "firstSeen", width: 12 }, { key: "lastContact", width: 13 }, { key: "idle", width: 11 },
       { key: "next", width: 34 },
     ];
-    const HEADS = ["Lead", "Owner", "Lifecycle", "Pipeline stage", "In this period", "Deal",
+    const HEADS = ["Lead", "Product", "Owner", "Lifecycle", "Pipeline stage", "In this period", "Deal",
       "Deal value", "Source", "Campaign", "City", "Phone", "Email",
       "First seen", "Last contact", "Days silent", "Next follow-up"];
     title(ws, "Lead status", `${from} to ${to} · ${leads.length} lead${leads.length === 1 ? "" : "s"} · what moved in the period first, then the longest silence`, HEADS.length);
     ws.getRow(4).values = HEADS;
     header(ws, 4, HEADS.length);
     leads.forEach(l => ws.addRow({
-      name: l.name, owner: l.owner, lifecycle: l.lifecycle, stage: l.stage, movement: l.movement,
+      name: l.name, product: l.product, owner: l.owner, lifecycle: l.lifecycle, stage: l.stage, movement: l.movement,
       deal: l.deal,
       // A number, not a string: a value column people cannot total is a value column people retype.
       value: l.valueMinor != null ? l.valueMinor / 100 : null,
@@ -113,16 +113,16 @@ export async function leadStatusWorkbook(rep: Report, from: string, to: string) 
     // ── Sheet 2 · the summary that used to be the whole file ─────────────────────────────────
     const sum = wb.addWorksheet("Summary", { properties: { defaultRowHeight: 17 } });
     sum.columns = [
-      { key: "owner", width: 30 }, { key: "newLeads", width: 13 }, { key: "toProspect", width: 19 },
+      { key: "group", width: 30 }, { key: "newLeads", width: 13 }, { key: "toProspect", width: 19 },
       { key: "toClient", width: 16 }, { key: "lost", width: 10 }, { key: "openAtEnd", width: 13 },
     ];
-    const SHEADS = ["Salesperson", "New leads", "Moved to prospect", "Became clients", "Lost", "Still open"];
-    title(sum, "By salesperson", `${from} to ${to} inclusive · each company counted once per column`, SHEADS.length);
+    const SHEADS = ["Product", "New leads", "Moved to prospect", "Became clients", "Lost", "Still open"];
+    title(sum, "By product", `${from} to ${to} inclusive · each company counted once per column, under every product it named`, SHEADS.length);
     sum.getRow(4).values = SHEADS;
     header(sum, 4, SHEADS.length);
     rep.rows.forEach(r => sum.addRow(r));
     zebra(sum, 5, 4 + rep.rows.length, SHEADS.length);
-    const tot = sum.addRow({ owner: "TOTAL", ...rep.totals });
+    const tot = sum.addRow({ group: "TOTAL", ...rep.totals });
     tot.font = { bold: true };
     for (let c = 1; c <= SHEADS.length; c++) {
       tot.getCell(c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEFE9FA" } };
@@ -134,14 +134,14 @@ export async function leadStatusWorkbook(rep: Report, from: string, to: string) 
       sum.addRow([]);
       const h = sum.addRow(["OPEN LEADS BY STAGE (as at today)"]);
       h.font = { bold: true, size: 11, color: { argb: INK } };
-      rep.stages.forEach(st => sum.addRow({ owner: st.name, newLeads: st.count }));
+      rep.stages.forEach(st => sum.addRow({ group: st.name, newLeads: st.count }));
     }
     // The period and the caveats travel WITH the file: a sheet pasted into an email loses its
     // name, and a count with no period and no definitions on it is a number nobody can check.
     sum.addRow([]);
     [
       `${from} to ${to} inclusive. Each company counted once per column. "Still open" is its state as at ${to}.`,
-      `Credited to the client's current owner.${rep.since ? ` Lifecycle history begins ${rep.since}.` : ""}`,
+      `Grouped by the product on the lead today. A lead wanting two products is counted under both, so the rows can add up to more than the total — the total counts each lead once.${rep.since ? ` Lifecycle history begins ${rep.since}.` : ""}`,
       `The Leads sheet lists every company behind these figures. "Days silent" counts from the last logged contact of any kind.`,
     ].forEach(t => { sum.addRow([t]).font = { size: 9, color: { argb: "FF6F6C7A" } }; });
 

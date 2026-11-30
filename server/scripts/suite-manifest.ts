@@ -50,6 +50,7 @@ export const EXPECTED: string[] = [
   "boot-permission-sweep-check",
   "settings-read-gate-check",
   "lead-band-check",
+  "lead-report-product-check",
   "lead-details-fields-check",
   "lead-export-check",
   "lead-import-check",
