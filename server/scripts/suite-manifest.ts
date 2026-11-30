@@ -46,6 +46,7 @@ export const EXPECTED: string[] = [
   "checklist-field-check",
   "island-minify-check",
   "list-capping-check",
+  "lead-band-check",
   "lead-details-fields-check",
   "lead-export-check",
   "lead-import-check",

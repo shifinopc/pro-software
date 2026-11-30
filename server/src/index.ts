@@ -2497,6 +2497,18 @@ app.put("/api/companies/:id/details", requireAuth, requireStaff, requireWriteRol
   // master data sheet prints their national ID and date of birth, so another client's person here
   // is not a mis-set field, it is one client's officer reading another's identity documents off a
   // page that looks authoritative.
+  // HOT / WARM / COLD, as a person's call rather than the score's.
+  //
+  // The lead score already bands every lead, from reachability, recency and whether there is a deal
+  // with a number on it. What it cannot know is what the client SAID — "we sign this month" moves
+  // nothing in that model. So this column, already written at promotion, is now writable from the
+  // lead form too and wins over the computed band wherever both exist.
+  if ("qualPriority" in b) {
+    const pr = String(b.qualPriority ?? "").trim();
+    // Refused, not silently nulled: a typo here would quietly clear a salesperson's judgement.
+    if (pr && !["low", "medium", "high"].includes(pr)) return res.status(400).json({ error: "Priority is low, medium or high" });
+  }
+
   if (b.managerContactId) {
     const ct = await prisma.contact.findUnique({ where: { id: String(b.managerContactId) }, select: { companyId: true } });
     if (!ct || ct.companyId !== existing.id) {
@@ -2534,6 +2546,9 @@ app.put("/api/companies/:id/details", requireAuth, requireStaff, requireWriteRol
         // Twice is a pattern, so scripts/lead-details-fields-check.ts now compares what the edit
         // form sends against what this route writes, and fails when a field is sent and dropped.
         ...("service" in b ? { service: b.service || null } : {}),
+        // Presence-keyed like the rest: clearing the pills is an answer, and the Add-client form
+        // never mentions it and must not wipe it.
+        ...("qualPriority" in b ? { qualPriority: String(b.qualPriority ?? "").trim() || null } : {}),
         // Keyed on presence for the same reason as the three above: clearing the box is an answer.
         ...("website" in b ? { website: b.website || null } : {}),
         ...("logoUrl" in b ? { logoUrl: b.logoUrl || null } : {}),

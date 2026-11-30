@@ -8670,6 +8670,17 @@
                 <sc-if value="{{ l.isIdle }}" hint-placeholder-val="{{ false }}">
                   <span title="Nothing logged and no deal for this long" style="flex-shrink:0; font-size:10px; color:{{ l.idleColor }};">{{ l.idleLabel }}</span>
                 </sc-if>
+                <!-- How hot, in the same slot and the same voice as the idle label. Three fixed
+                     flags because a bound colour freezes here; see the row builder's note. -->
+                <sc-if value="{{ l.isHot9 }}" hint-placeholder-val="{{ false }}">
+                  <span title="{{ l.bandTip9 }}" style="flex-shrink:0; font-size:9px; font-weight:700; color:#C0353A; background:#FDECEC; padding:2px 8px; border-radius:99px; cursor:help;">Hot</span>
+                </sc-if>
+                <sc-if value="{{ l.isWarm9 }}" hint-placeholder-val="{{ false }}">
+                  <span title="{{ l.bandTip9 }}" style="flex-shrink:0; font-size:9px; font-weight:700; color:#B7791F; background:#FFF6E5; padding:2px 8px; border-radius:99px; cursor:help;">Warm</span>
+                </sc-if>
+                <sc-if value="{{ l.isCold9 }}" hint-placeholder-val="{{ false }}">
+                  <span title="{{ l.bandTip9 }}" style="flex-shrink:0; font-size:9px; font-weight:700; color:#6F6C7A; background:#F3F1F7; padding:2px 8px; border-radius:99px; cursor:help;">Cold</span>
+                </sc-if>
               </div>
 
               <sc-if value="{{ l.siteShown }}" hint-placeholder-val="{{ true }}">
@@ -15943,6 +15954,22 @@
                 </div>
                 <div class="fm-hint">Pick as many as apply, or type your own.</div>
               </div>
+              <!-- HOW HOT IT IS — the person's call, not the score's.
+                   Three chips rather than a dropdown: it is one of three answers, and a dropdown
+                   would cost a press to open before the press that answers. Pressing the chip you
+                   are on clears it, which is how the campaign chips above already behave.
+                   The colours are BOUND FROM THE LIST, not near-static per chip — a near-static
+                   style attribute gets folded into a shared class by this runtime and the colour
+                   then freezes on whichever chip rendered first. -->
+              <div>
+                <label class="fm-lab">How hot</label>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <sc-for list="{{ ldfPriChips }}" as="t" hint-placeholder-count="3">
+                    <span onClick="{{ t.pick }}" style="font-size:10px; font-weight:700; color:{{ t.fg }}; background:{{ t.bg }}; border:1px solid {{ t.bd }}; padding:5px 13px; border-radius:99px; cursor:pointer;">{{ t.label }}</span>
+                  </sc-for>
+                </div>
+                <div class="fm-hint">{{ ldfPriHint }}</div>
+              </div>
               <div>
                 <label class="fm-lab">Campaign</label>
                 <!-- Optional always: SOURCE says where it came from; this says which marketing effort
@@ -21444,7 +21471,7 @@ class Component extends DCLogic {
      */
     this._openLeadForm = () => {
       if (this._previewScore) this._previewScore({});
-      this.setState({ ldForm: { name: '', contact: '', title: '', email: '', phone: '', website: '', logoUrl: '', source: '', city: '', industry: '', campaign: '', note: '', owner: '' }, ldfErr: '', ldfBad: '', ldfScoreData: null, dupMatches: [], ldfDial: '', sigText: '', siteUrl: '', sigHits: null, sigErr: '', sigUsed: false });
+      this.setState({ ldForm: { name: '', contact: '', title: '', email: '', phone: '', website: '', logoUrl: '', source: '', city: '', industry: '', campaign: '', note: '', owner: '', priority: '' }, ldfErr: '', ldfBad: '', ldfScoreData: null, dupMatches: [], ldfDial: '', sigText: '', siteUrl: '', sigHits: null, sigErr: '', sigUsed: false });
     };
     /**
      * Open the deal DRAWER — the reading of a deal, not the form for changing it.
@@ -44183,6 +44210,33 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
     //
     // "All" still means everything worth working — lost and churned have their own tabs and would
     // otherwise pad the default view with records nobody is chasing.
+    // How promising each lead is, keyed by company. Derived on the server on every read; absent
+    // until that answers, and a row with no score shows nothing rather than a zero — a lead that
+    // has not been scored yet and one that scored badly are not the same lead.
+    //
+    // Lifted ABOVE the tabs, where it used to sit below them: the Hot / Warm / Cold tabs filter on
+    // the band, and the tab counts are worked out from the same tests.
+    const _scoreBy9 = new Map((Array.isArray(this.state.leadScores) ? this.state.leadScores : []).map(s => [s.companyId, s]));
+    /**
+     * HOW HOT A LEAD IS — the person's call where there is one, the score's where there is not.
+     *
+     * Two sources, one answer, and the order matters: the score is computed from reachability,
+     * recency and whether a deal carries a number, which is everything EXCEPT what the client
+     * actually said. "They sign this month" moves nothing in that model, so a human who has typed
+     * an answer wins. Null when neither exists — a lead nobody has judged and the scorer has not
+     * reached yet is not a cold lead, and the tabs must not claim it is.
+     */
+    const _bandOf9 = (l) => {
+      // A value outside the three FALLS THROUGH to the score rather than landing in one of them:
+      // the column is validated at both routes that write it, so anything else is a row from
+      // somewhere else, and guessing "cold" for it would hide a lead nobody has actually judged.
+      const mine9 = { high: 'hot', medium: 'warm', low: 'cold' }[String(l.qualPriority || '').trim()];
+      if (mine9) return mine9;
+      const sc9 = _scoreBy9.get(l.id);
+      return (sc9 && sc9.band) || null;
+    };
+    /** Whether that answer was typed by somebody, which is worth saying on the row. */
+    const _bandIsMine9 = (l) => ['high', 'medium', 'low'].includes(String(l.qualPriority || '').trim());
     const _ldIdleDays9 = 10; // mirrors the idleLeadDays default; the row's own idleDays does the deciding
     const _ldWeekAgo9 = new Date(Date.now() - 7 * 86400000).toISOString();
     // Lost and churned are written off, so the four WORKING tabs all sit on the same base — "mine"
@@ -44198,6 +44252,12 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       New: (l) => _ldLive9(l) && !!l.arrivedAt && l.arrivedAt >= _ldWeekAgo9,
       // The server decides this, with the same function the hourly nudge uses.
       Idle: (l) => l.idleDays != null && l.idleDays >= _ldIdleDays9,
+      // HOW HOT, across the live book. Deliberately not nested under a lifecycle: "show me the hot
+      // ones" is a question about everything still worth working, and a hot prospect is the most
+      // interesting row of the lot.
+      Hot: (l) => _ldLive9(l) && _bandOf9(l) === 'hot',
+      Warm: (l) => _ldLive9(l) && _bandOf9(l) === 'warm',
+      Cold: (l) => _ldLive9(l) && _bandOf9(l) === 'cold',
       Lead: (l) => l.lifecycle === 'lead',
       Prospect: (l) => l.lifecycle === 'prospect',
       Lost: (l) => l.lifecycle === 'lost',
@@ -44205,10 +44265,6 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
     };
     const _ldTest9 = _ldTabTest9[_ldFilter] || _ldTabTest9.All;
     const _ldFiltered9 = _leadRows.filter(_ldTest9).filter(_ldMatch9);
-    // How promising each lead is, keyed by company. Derived on the server on every read; absent
-    // until that answers, and a row with no score shows nothing rather than a zero — a lead that
-    // has not been scored yet and one that scored badly are not the same lead.
-    const _scoreBy9 = new Map((Array.isArray(this.state.leadScores) ? this.state.leadScores : []).map(s => [s.companyId, s]));
     // NEWEST FIRST, and now the only order. /api/companies is the generic CRUD route and
       // carries no `orderBy`, so the list arrived in whatever order the database handed the rows
       // back — undefined rather than merely oldest-first, and a lead added this morning could
@@ -44378,6 +44434,10 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       city: l.city || '',
       industry: l.industry || '',
       campaign: l.campaign || '',
+      // HOW HOT IT IS, as somebody judged it. Loaded as well as sent, which is the whole point of
+      // lead-details-fields-check.ts: a field the save posts and the draft never loads opens blank
+      // on a lead that has one, and saving any other correction writes that blank back.
+      priority: l.qualPriority || '',
       // WHETHER THIS IS A PERSON OR A COMPANY, asked here rather than at conversion. It is the
       // moment somebody is actually typing the name, and the box has been demanding a company name
       // from the people least able to give one — the ones coming to the firm to be given one.
@@ -50000,7 +50060,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       // Each tab carries its OWN count, computed against the search box but not against the tab —
       // a tab has to say how many it would show, not how many match the tab already open. A zero is
       // shown rather than hidden: "Unassigned 0" is the answer somebody wanted.
-      ldFilters: ['All', 'Mine', 'Unassigned', 'New', 'Idle', 'Lead', 'Prospect', 'Lost', 'Churned'].map(k => {
+      ldFilters: ['All', 'Mine', 'Unassigned', 'New', 'Idle', 'Hot', 'Warm', 'Cold', 'Lead', 'Prospect', 'Lost', 'Churned'].map(k => {
         const on = _ldFilter === k;
         const n = _leadRows.filter(_ldTabTest9[k]).filter(_ldMatch9).length;
         return {
@@ -50026,9 +50086,12 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
         All: '', Mine: '', Unassigned: 'Nobody owns these, so no salesperson can see them in their own list.',
         New: 'Arrived in the last 7 days — from when the record entered the system.',
         Idle: 'Leads and prospects with no deal and nothing logged for ' + _ldIdleDays9 + '+ days. Same rule as the weekly nudge.',
+        Hot: 'Judged hot by whoever spoke to them, or scoring 70+ where nobody has judged them.',
+        Warm: 'Judged warm, or scoring 40–69 where nobody has judged them.',
+        Cold: 'Judged cold, or scoring under 40 where nobody has judged them. A lead nobody has judged AND the scorer has not reached is in none of these three.',
         Lead: '', Prospect: '', Lost: '', Churned: 'Were clients, then left.',
       }[_ldFilter] || '',
-      ldFilterNoteShown: ['Unassigned', 'New', 'Idle', 'Churned'].includes(_ldFilter),
+      ldFilterNoteShown: ['Unassigned', 'New', 'Idle', 'Churned', 'Hot', 'Warm', 'Cold'].includes(_ldFilter),
       // ── search, grouping and selection ──────────────────────────────────────────────────────
       ldQuery: this.state.ldQuery || '',
       setLdQuery: (e) => { const _v9 = e && e.target ? e.target.value : ''; this._deb('setLdQuery', 220, () => this.setState({ ldQuery: _v9, ldPage: 1 })); },
@@ -50337,6 +50400,25 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
               + `\n\nScored out of the ${sc.coveragePct}% of the model that could be measured.`
             : '',
           scoreWhy: sc && sc.weakest ? sc.weakest : '',
+          /**
+           * HOT / WARM / COLD ON THE ROW, as a word next to the name.
+           *
+           * Beside the name rather than in a column of its own: a thirteenth column would have
+           * meant changing the grid in the header, the row and the board, and this reads where
+           * somebody is already looking. Same slot and same shape as the idle label above it.
+           *
+           * THREE FIXED FLAGS, not one word with a bound colour — this runtime folds a
+           * near-static style attribute into a shared class, and the colour then freezes on
+           * whichever row rendered first. The lead-scan list above learnt this the hard way.
+           */
+          isHot9: _bandOf9(l) === 'hot',
+          isWarm9: _bandOf9(l) === 'warm',
+          isCold9: _bandOf9(l) === 'cold',
+          // Whose judgement it is. A person's call and the scorer's guess are not the same claim,
+          // and the row should not present them as one.
+          bandTip9: _bandIsMine9(l)
+            ? 'Judged by hand — this overrides the auto score'
+            : 'From the auto score of ' + ((sc && sc.score) != null ? sc.score : '?') + ' out of 100',
           // A lead with a live card already on the board says so instead of offering a second —
           // two cards for one conversation is how a pipeline double-counts the same money.
           hasDeal: !!_openDealFor9(l.id),
@@ -50587,6 +50669,10 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
             { label: 'Where from', value: lp.source || 'Not recorded' },
             ...(lp.campaign ? [{ label: 'Campaign', value: lp.campaign }] : []),
             { label: 'Notes', value: lp.sourceDetail || 'None' },
+            // HOW HOT, outside the qualification block below: it is now set from the lead form
+            // too, so a lead can carry one with no qualification at all — and inside that block it
+            // would have been invisible on exactly the leads somebody had just judged.
+            ...(lp.qualPriority ? [{ label: 'How hot', value: { high: 'Hot', medium: 'Warm', low: 'Cold' }[lp.qualPriority] || lp.qualPriority }] : []),
             { label: 'Managed by', value: _ownerOf(lp) },
             { label: 'Added', value: lp.createdAt ? String(lp.createdAt).slice(0, 10) : 'Unknown' },
             ...(lp.lostReason ? [{ label: 'Lost because', value: lp.lostReason }] : []),
@@ -50597,7 +50683,6 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
               { label: 'Budget', value: lp.qualBudgetMinor != null ? _money9(lp.qualBudgetMinor, 'SAR') : 'Not stated' },
               { label: 'Decision by', value: lp.qualDecisionBy || 'Not stated' },
               { label: 'Using today', value: lp.qualCurrentSolution || 'Not stated' },
-              { label: 'Priority', value: lp.qualPriority ? lp.qualPriority[0].toUpperCase() + lp.qualPriority.slice(1) : 'Not set' },
               { label: 'Qualified', value: String(lp.qualAt).slice(0, 10) },
             ] : []),
           ],
@@ -50923,6 +51008,35 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       })(),
       ldfCampaign: (_ldf && _ldf.campaign) || '',
       setLdfCampaign: (e) => this.setState({ ldForm: { ...(this.state.ldForm || {}), campaign: e.target.value }, ldfErr: '' }),
+      /**
+       * HOT / WARM / COLD, written to `qualPriority` — high / medium / low.
+       *
+       * The same column the promotion dialog has always written, not a new one: it already means
+       * "the qualifier's judgement", and a second field for the same judgement would be two
+       * answers to one question with nothing deciding which the reports believe.
+       *
+       * Not `_chips9`, which matches and applies the LABEL — these store a different word from the
+       * one they show, so the pairs are spelt out.
+       */
+      ldfPriChips: [
+        { v: 'high', label: 'Hot', color: '#C0353A', bg: '#FDECEC' },
+        { v: 'medium', label: 'Warm', color: '#B7791F', bg: '#FFF6E5' },
+        { v: 'low', label: 'Cold', color: '#6F6C7A', bg: '#F3F1F7' },
+      ].map(o => {
+        const on9 = String((_ldf && _ldf.priority) || '') === o.v;
+        return {
+          label: o.label,
+          fg: on9 ? o.color : '#6F6C7A',
+          bg: on9 ? o.bg : '#fff',
+          bd: on9 ? o.color : '#E4E0EC',
+          // Pressing the one you are on clears it, like the campaign chips: a wrong press is one
+          // press to undo, and "nobody has judged this yet" is a real answer worth getting back to.
+          pick: () => this.setState({ ldForm: { ...(this.state.ldForm || {}), priority: on9 ? '' : o.v }, ldfErr: '' }),
+        };
+      }),
+      ldfPriHint: (_ldf && _ldf.priority)
+        ? 'Your call — it overrides the auto score on the list.'
+        : 'Leave it blank and the auto score decides.',
       ldfCampaignChips: _chips9(_campaignList, _ldf && _ldf.campaign, v => this.setState({ ldForm: { ...(this.state.ldForm || {}), campaign: v }, ldfErr: '' })),
       hasCampaignChips: _campaignList.length > 0,
       ...Object.fromEntries(['name', 'contact', 'title', 'email', 'source', 'city', 'note'].map(k => [
@@ -51055,6 +51169,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
               city: f.city || null, source: f.source || null, sourceDetail: f.note || null,
             industry: f.industry || null, campaign: f.campaign || null,
             service: f.service || null,
+            qualPriority: f.priority || null,
             companyType: f.companyType || null,
               website: f.website || null,
               logoUrl: f.logoUrl || null,
@@ -51086,6 +51201,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
             city: f.city || null, source: f.source || null, sourceDetail: f.note || null,
             industry: f.industry || null, campaign: f.campaign || null,
             service: f.service || null,
+            qualPriority: f.priority || null,
             companyType: f.companyType || null,
             website: f.website || null,
             logoUrl: f.logoUrl || null,
