@@ -818,15 +818,19 @@ export function actionOf(method: string, path: string): PermAction {
  *
  * NONE of these says anything a reader is not already looking at. `org` is the firm's own name and
  * tax number, printed on every document; the two print keys are a logo and a footer; `paymentTerms`
- * is the schedule being offered to the client. Nothing here is personal data and nothing is a
- * security posture — `security`, `perms`, `roles`, `notifRules` and the rest stay exactly as gated
+ * is the schedule being offered to the client, and `acquisitionCountries` is the eight or so
+ * countries the firm sells formations in — a dropdown on the same composer, found by sweeping
+ * every one of the 86 paths the console fetches at boot against all five roles rather than by
+ * waiting for somebody to report the second half of the same bug.
+ *
+ * Nothing here is personal data and nothing is a security posture — `security`, `perms`, `roles`, `notifRules` and the rest stay exactly as gated
  * as they were.
  *
  * READ ONLY. A PUT to the same path still resolves to Organisation.Edit, so this widens what can be
  * seen and nothing at all about what can be changed. scripts/settings-read-gate-check.ts holds
  * both halves of that to its face.
  */
-const SETTINGS_READ_OPEN = new Set(["org", "printLayout", "printBranding", "paymentTerms"]);
+const SETTINGS_READ_OPEN = new Set(["org", "printLayout", "printBranding", "paymentTerms", "acquisitionCountries"]);
 const SETTINGS_KEY = /^\/api\/settings\/([A-Za-z0-9_-]+)$/;
 
 /** null → this route is not governed by the matrix and keeps whatever gate it already had. */

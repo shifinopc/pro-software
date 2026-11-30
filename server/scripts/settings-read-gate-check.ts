@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import { permFor, MODULES } from "../src/permissions.js";
 
 /** Readable by anyone signed in as staff. Changing this list should mean changing this line. */
-const OPEN = ["org", "printLayout", "printBranding", "paymentTerms"];
+const OPEN = ["org", "printLayout", "printBranding", "paymentTerms", "acquisitionCountries"];
 /** A sample of what must stay admin-only. Not exhaustive — the rule below is. */
 const CLOSED = ["security", "perms", "roles", "notifRules", "notifDigest", "countryRules", "departments", "salesRules", "jobRules"];
 
@@ -44,7 +44,7 @@ for (const key of CLOSED) {
 }
 
 // The opening is keyed on the WHOLE key, not a prefix: "orgSecrets" must not ride in on "org".
-for (const near of ["orgSecrets", "org-private", "paymentTermsDraft", "printLayoutBackup"]) {
+for (const near of ["orgSecrets", "org-private", "paymentTermsDraft", "printLayoutBackup", "acquisitionCountriesOld"]) {
   assert.ok(permFor("GET", `/api/settings/${near}`), `GET /api/settings/${near} must not inherit the opening from a shorter key`);
 }
 // And nothing deeper than one segment slips through.
