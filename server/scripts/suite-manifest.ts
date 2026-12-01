@@ -324,6 +324,9 @@ export const TOOLS: string[] = [
   "rewind-run",
   // Shape 12 bills on the CR, not on a MISA licence it never applies for. --apply to write.
   "gcc-no-misa",
+  // The payment terms a GCC-holder setup is sold on, worded as its invoice step bills.
+  // --apply to write.
+  "add-gcc-terms-set",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
