@@ -312,9 +312,11 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
                * sold a formation. A step can then ask for the shells only when there are some.
                */
               // THREE SHAPES, AND ONLY THREE — the firm sells no others:
-              //   plain    · no acquisition and no formation: a Saudi company, no foreign parent
-              //   service  · an acquisition: a foreign parent is bought
-              //   trading  · an acquisition AND a formation: a parent over shell companies
+              //   plain    · client-owned parent: a service company arriving with its own parent,
+              //              so nothing is acquired and Partners and documents is skipped
+              //   service  · acquisition only: a service company whose parent the firm buys
+              //   trading  · formation and acquisition: the parent is bought AND shell companies
+              //              are formed, which is the only shape with shells
               // Always written, including "plain", because a case with no value is a case the
               // steps cannot tell apart from one that started before any of this existed.
               //
