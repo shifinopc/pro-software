@@ -54,8 +54,13 @@ if (!node) { console.error(`"${tpl.name}" has no step "${STEP}".`); process.exit
 const caps: any[] = node.config?.captures ?? [];
 
 if (caps.some(c => c?.var === TABLE.var)) { console.log(`Nothing to do — "${node.label}" already has the table.\n`); process.exit(0); }
-const at = caps.findIndex(c => OLD.includes(c?.var));
-if (at < 0) { console.error(`"${node.label}" asks none of ${OLD.join(", ")}.`); process.exit(1); }
+/**
+ * Where the table goes: where the first of the four stood, so a flow that already asked about one
+ * holder keeps the order its step was designed with. A flow that never asked gets it FIRST —
+ * whose Premium Residency the company rests on is the question the rest of the step hangs off.
+ */
+const found = caps.findIndex(c => OLD.includes(c?.var));
+const at = found < 0 ? 0 : found;
 
 console.log(`"${tpl.name}" — "${node.label}"\n`);
 for (const v of OLD) {
