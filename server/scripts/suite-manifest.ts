@@ -25,6 +25,9 @@ export const EXPECTED: string[] = [
   // The engine, the validator and the builder each declare the node types; this is what stops
   // them drifting again — see the check itself for the day they did.
   "node-types-check.ts",
+  // A helper removed while a call site survived — the file still parses, and the only report is a
+  // crash email from whoever opened the screen.
+  "console-helpers-check.ts",
   // Nothing opens a case by itself. Mostly a grep of the source, on purpose — the rule fails by
   // somebody adding a sixth place that starts a run, not by the five changing their minds.
   "autostart-rule-check.ts",
