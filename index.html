@@ -52616,6 +52616,40 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
     };
     const QC_BASIS = QC_KINDS.concat(['total']);
     const _qcBasisOf = (bb) => (QC_BASIS.indexOf(bb) >= 0 ? bb : 'total');
+    /**
+     * THE MOMENT A SHAPE'S FLOW ACTUALLY BILLS, where it is not the usual one.
+     *
+     * A stage invoice bills the stage whose WORDING it matches. Every setup shape bills its middle
+     * payment on the MISA licence except the GCC one, which never applies for a licence at all and
+     * bills on the CR instead. Sold on the ordinary terms, that quotation names a moment its flow
+     * never reaches: the step raises nothing and the money turns up at the end, swept into the
+     * balance, with nothing having said so.
+     *
+     * The string is the same one the flow's step carries. Two copies of it is the weak point here,
+     * and the alternative — reading the template graph from the quotation dialog — is a round trip
+     * for a question asked while somebody is typing.
+     */
+    const QC_SHAPE_MOMENT9 = { gcc_holder: 'Upon approval of the CR' };
+    /**
+     * Picking a shape fills the stages in from the set that bills its moment — but only where
+     * there is nothing to lose: no stages yet, or stages naming a moment this shape never reaches.
+     * Terms somebody has written by hand are theirs, and a dropdown that silently rewrites the
+     * payment schedule of a quotation already drafted is worse than one that leaves it wrong.
+     */
+    const _qcTermsForShape9 = (k9) => {
+      const want9 = QC_SHAPE_MOMENT9[k9];
+      if (!want9) return {};
+      const now9 = Array.isArray(this.state.qcTerms) ? this.state.qcTerms : [];
+      const worded9 = now9.filter(t9 => String(t9[0] || '').trim());
+      const stale9 = worded9.length && worded9.every(t9 => /misa/i.test(String(t9[0])));
+      if (worded9.length && !stale9) return {};
+      const sets9 = ((this.state.payTermSets || {}).sets) || [];
+      const set9 = (Array.isArray(sets9) ? sets9 : []).find(s9 => (Array.isArray(s9 && s9.rows) ? s9.rows : [])
+        .some(r9 => String(r9 && r9.label || '').trim().toLowerCase() === want9.toLowerCase()));
+      if (!set9) return {};
+      return { qcTerms: set9.rows.map(r9 => [String(r9.label == null ? '' : r9.label),
+        String(r9.pct == null ? '' : r9.pct), String(r9.basis || 'prof')]) };
+    };
     // label, background, text, border, what it is a percentage OF, and its name in the summary.
     //
     // THE FOREIGN COMPANY IS A THIRD KIND, not a professional fee. Seven of the firm's own
@@ -53401,7 +53435,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
             label: lab9, desc: desc9,
             weight: k9 === cur9 ? '700' : '500',
             color: k9 === cur9 ? '#7C00FF' : '#1A1523',
-            pick: () => this.setState(k9 === cur9 ? { openDd: null } : { qcShape: k9, openDd: null }),
+            pick: () => this.setState(k9 === cur9 ? { openDd: null } : { qcShape: k9, openDd: null, ..._qcTermsForShape9(k9) }),
           })),
         };
       })(),

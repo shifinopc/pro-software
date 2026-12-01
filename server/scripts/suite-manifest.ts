@@ -327,6 +327,9 @@ export const TOOLS: string[] = [
   // The payment terms a GCC-holder setup is sold on, worded as its invoice step bills.
   // --apply to write.
   "add-gcc-terms-set",
+  // Re-words GCC quotations sold before the shape stopped applying for a MISA licence.
+  // --apply to write.
+  "reword-gcc-stages",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
