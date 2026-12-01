@@ -273,6 +273,8 @@ export const TOOLS: string[] = [
   "mark-internal-fields",
   // Adds the bank account step after the portal credentials. --apply to write.
   "add-bank-account-step",
+  // Puts the parent company's name at the head of the parent company's documents. --apply to write.
+  "add-parent-name-field",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",
