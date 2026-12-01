@@ -44,6 +44,9 @@ export const EXPECTED: string[] = [
   // A field may depend on an answer the RUN holds rather than one on its own step. It could not,
   // which is why the shell-company rows had never appeared for anybody.
   "showif-runvar-check.ts",
+  // Asking for a file looks the same wherever it is asked: two patterns, each written down once,
+  // and every exception named with the reason it is something else.
+  "attach-control-check.ts",
   // Nothing opens a case by itself. Mostly a grep of the source, on purpose — the rule fails by
   // somebody adding a sixth place that starts a run, not by the five changing their minds.
   "autostart-rule-check.ts",
