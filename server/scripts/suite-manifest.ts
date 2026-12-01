@@ -31,6 +31,9 @@ export const EXPECTED: string[] = [
   // The client's sheet must not carry what the firm fills in itself — one of those fields is a
   // portal password. Checked out AND back: outbound-only is a default, not a control.
   "sheet-internal-check.ts",
+  // The bank step must not close before the account exists — "required" cannot say that, because
+  // "No" is an answer.
+  "bank-step-check.ts",
   // Nothing opens a case by itself. Mostly a grep of the source, on purpose — the rule fails by
   // somebody adding a sixth place that starts a run, not by the five changing their minds.
   "autostart-rule-check.ts",
@@ -255,6 +258,8 @@ export const TOOLS: string[] = [
   // Marks the MISA step's own fields internal, so they stay in the drawer and off the client's
   // sheet. --apply to write.
   "mark-internal-fields",
+  // Adds the bank account step after the portal credentials. --apply to write.
+  "add-bank-account-step",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",
