@@ -62,6 +62,28 @@ const changes: string[] = [];
   }
 }
 
+// ── and the questions run in the order the work does ──────────────────────────────────────────
+//
+// The shell companies sat between the partners and the company name, so the officer was asked for
+// the shells of a business before naming the business. Name it, then name what sits under it.
+//
+// Safe to reorder: the shell rows are conditioned on the setup shape, which the RUN holds, not on
+// a field above them. A condition that reads a FIELD is resolved in declaration order, so moving
+// one above what it depends on would quietly blank it — none of these do.
+{
+  const want = ["acqPartners", "acqCompanyName", "shellCompanyNames", "acqOtherDocs"];
+  const rank = (c: any) => { const i = want.indexOf(String(c?.var)); return i < 0 ? want.length : i; };
+  const before = caps.map(c => String(c?.var)).join(",");
+  const sorted = caps.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map(x => x.c);
+  if (sorted.map(c => String(c?.var)).join(",") === before) console.log("  \u00b7 the questions are already in order");
+  else {
+    caps.length = 0;
+    caps.push(...sorted);
+    changes.push(`asked in order: ${caps.map((c: any) => c.label).join(" \u00b7 ")}`);
+  }
+}
+
+
 if (!changes.length) { console.log("\nNothing to do.\n"); process.exit(0); }
 for (const c of changes) console.log(`  + ${c}`);
 step.config = { ...(step.config ?? {}), captures: caps };
