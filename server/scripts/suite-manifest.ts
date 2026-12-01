@@ -286,6 +286,9 @@ export const TOOLS: string[] = [
   // Names the parent on the step where the structure is agreed, shows it where its papers are,
   // and carries the shell names across to their documents. --apply to write.
   "wire-parent-and-shells",
+  // A dated copy of a workflow as it stands, as a file — what the flow was on the day a case went
+  // through it. A record, not a lock.
+  "snapshot-workflow",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",
