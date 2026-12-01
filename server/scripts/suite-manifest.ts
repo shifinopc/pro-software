@@ -47,6 +47,8 @@ export const EXPECTED: string[] = [
   // Asking for a file looks the same wherever it is asked: two patterns, each written down once,
   // and every exception named with the reason it is something else.
   "attach-control-check.ts",
+  // Carrying a TABLE forward — and refusing to carry it over an answer somebody has corrected.
+  "seed-rows-check.ts",
   // Nothing opens a case by itself. Mostly a grep of the source, on purpose — the rule fails by
   // somebody adding a sixth place that starts a run, not by the five changing their minds.
   "autostart-rule-check.ts",
@@ -275,6 +277,9 @@ export const TOOLS: string[] = [
   "add-bank-account-step",
   // Puts the parent company's name at the head of the parent company's documents. --apply to write.
   "add-parent-name-field",
+  // Names the parent on the step where the structure is agreed, shows it where its papers are,
+  // and carries the shell names across to their documents. --apply to write.
+  "wire-parent-and-shells",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",

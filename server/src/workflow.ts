@@ -1249,6 +1249,39 @@ export async function runFrontier(inst: any, g: Graph, frontier: string[]) {
             break;
           }
         }
+        /**
+         * A TABLE THE RUN HAS ALREADY BEEN TOLD HALF OF.
+         *
+         * The shells are NAMED when the structure is agreed, and their registration documents
+         * arrive weeks later on another step. Without this the officer types the same three names
+         * a second time beside the attachments — and the two lists disagree the first time anybody
+         * is interrupted, which is a shell with no papers and papers with no shell.
+         *
+         * `seedFrom: { var, column, into }` on a rows capture fills it in from a rows answer the
+         * run already holds: each row of the source contributes one row here, carrying that one
+         * column across. The rest of the columns are the questions this step is actually asking.
+         *
+         * Done ONCE, when the task is created, and only while this table is still empty — the
+         * same contract as the rest of a task's snapshot. A name corrected here stays corrected,
+         * and re-opening the step does not undo the officer's work.
+         */
+        for (const cap of (Array.isArray(c.captures) ? c.captures : [])) {
+          const from = cap?.seedFrom;
+          if (!from?.var || !cap?.var) continue;
+          const already = vars[cap.var];
+          if (Array.isArray(already) && already.length) continue;
+          const src = vars[from.var];
+          if (!Array.isArray(src) || !src.length) continue;
+          const col = String(from.column ?? "name"), into = String(from.into ?? col);
+          const rows = src
+            .map((r: any) => String((r && typeof r === "object" ? r[col] : r) ?? "").trim())
+            .filter(Boolean)
+            .map((name: string) => ({ [into]: name }));
+          if (!rows.length) continue;
+          vars[cap.var] = rows;
+          await log("rows.seeded", nodeId,
+            `${cap.label ?? cap.var} — ${rows.length} row(s) carried from "${from.var}"`);
+        }
         // Snapshot the effective checklist (dynamic rule → variables, else static) so later template edits don't change in-flight runs.
         const items = await resolveChecklist(c, vars);
         const role = c.assigneeRole || c.approverRole || null;
