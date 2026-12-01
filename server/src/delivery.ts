@@ -87,6 +87,11 @@ const SHAPES = [
   // ONE shape for the service and the trading company: with no parent and no shells to arrange,
   // the two are the same work.
   "gcc_holder",
+  // On an Entrepreneur Licence: a SERVICE company, no parent anywhere. The two differ in one
+  // thing, and it decides both the steps and the money — whether the MISA licence is already the
+  // client's (no MISA steps, pay on the CR) or ours to obtain (pay on the licence).
+  "ent_client_misa",
+  "ent_misa_by_us",
 ];
 
 export async function startDeliveryForQuotation(quotationId: string, opts: { actor?: string } = {}): Promise<DeliveryResult> {

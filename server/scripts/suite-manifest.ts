@@ -342,6 +342,8 @@ export const TOOLS: string[] = [
   "rejection-loop-check",
   // Shape 12 files the Articles with the CR rather than a step later. --apply to write.
   "gcc-aoa-on-cr",
+  // Shapes 13 and 14 — a setup on an Entrepreneur Licence. --apply to write.
+  "add-entrepreneur-shapes",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
