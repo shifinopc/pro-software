@@ -4510,6 +4510,24 @@ const sheetFields = (task: any) =>
     .filter((c: any) => c && c.var && c.internal !== true
       && String(c.type) !== "files" && String(c.type) !== "rows");
 
+/**
+ * The TABLES a step asks for — a tab each, see buildStepSheet.
+ *
+ * Same two exclusions as the fields above, for the same two reasons: what the firm fills in itself
+ * is not the client's question, and a file cannot travel in a spreadsheet.
+ */
+/**
+ * The line at the bottom of a table tab — and the one thing on it that is not an answer.
+ *
+ * Shared by both directions on purpose: the reader skips the row carrying it. Left to a guess,
+ * the footnote came back as a manager whose ID was a sentence about spreadsheets.
+ */
+const ROW_TAB_NOTE = "One row per entry. Add more rows if you need them. The two grey lines are how the answers are read back in — leave them alone.";
+
+const rowFields = (task: any) =>
+  (Array.isArray(task?.captures) ? task.captures : [])
+    .filter((c: any) => c && c.var && c.internal !== true && String(c.type) === "rows");
+
 export async function buildStepSheet(task: any, answers: Record<string, any>, runTitle = "run") {
   {
     const fields = sheetFields(task);
@@ -4542,6 +4560,66 @@ export async function buildStepSheet(task: any, answers: Record<string, any>, ru
     const note = ws.getRow(fields.length + 3);
     note.getCell(1).value = "Fill in column B only. The third column is how the answers are read back in — leave it alone.";
     note.getCell(1).font = { italic: true, size: 9, color: { argb: "FF6F6C7A" } };
+
+    /**
+     * A TABLE GETS A TAB OF ITS OWN.
+     *
+     * The CR application asks for every manager named on it — an ID, a mobile, an email, a
+     * national address, a date of birth, one row per person. That is most of what the client has
+     * to supply, and none of it was on the sheet: a table cannot be a line in a two-column list,
+     * so tables were left out of both directions and the sheet quietly asked for four things out
+     * of eleven.
+     *
+     * One worksheet per table, laid out the way a person would: the questions across the top, a
+     * row per entry, and spare rows to fill. The two grey rows are how it is read back —
+     * the capture in B1 and the column keys in row 3 — for the same reason the main sheet keeps
+     * its third column: matching on a heading breaks the moment somebody renames or translates
+     * one, and then the import drops that answer silently rather than refusing.
+     *
+     * FILE COLUMNS ARE LEFT OUT, as they are everywhere else here: a passport scan cannot travel
+     * in a spreadsheet, and a column inviting one is a question nobody can answer in this file.
+     */
+    for (const cap of rowFields(task)) {
+      const cols = (Array.isArray(cap.columns) ? cap.columns : [])
+        .filter((c: any) => c?.var && String(c.type ?? "") !== "file");
+      if (!cols.length) continue;
+      const label = String(cap.label || cap.var);
+      const rs = wb.addWorksheet(label.replace(/[:\/?*[\]]/g, " ").slice(0, 31));
+      rs.columns = cols.map(() => ({ width: 26 }));
+
+      rs.getRow(1).values = [label, String(cap.var)];
+      rs.getCell(1, 1).font = { bold: true, size: 12, color: { argb: "FF26074D" } };
+      rs.getCell(1, 2).font = { size: 8, color: { argb: "FFB4AFC4" } };
+
+      rs.getRow(2).values = cols.map((c: any) => String(c.label || c.var));
+      rs.getRow(2).font = { bold: true, color: { argb: "FFFFFFFF" } };
+      for (let i = 1; i <= cols.length; i++) {
+        rs.getCell(2, i).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF7C00FF" } };
+      }
+      rs.getRow(3).values = cols.map((c: any) => String(c.var));
+      rs.getRow(3).font = { size: 8, color: { argb: "FFB4AFC4" } };
+
+      // What is already recorded, then blank rows — enough that nobody has to wonder whether more
+      // are allowed, and not so many that the tab looks like a form with twenty empty people on it.
+      const held: any[] = Array.isArray(answers[cap.var]) ? answers[cap.var] : [];
+      const blanks = Math.max(3, 6 - held.length);
+      for (let i = 0; i < held.length + blanks; i++) {
+        const row = rs.getRow(4 + i);
+        row.values = cols.map((c: any) => {
+          const v = held[i] ? held[i][c.var] : "";
+          return v == null || typeof v === "object" ? "" : String(v);
+        });
+        for (let j = 1; j <= cols.length; j++) {
+          row.getCell(j).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFBF8FF" } };
+          const opts = Array.isArray(cols[j - 1].options) ? cols[j - 1].options
+            : String(cols[j - 1].options ?? "").split(",").map((x: string) => x.trim()).filter(Boolean);
+          if (opts.length) row.getCell(j).dataValidation = { type: "list", allowBlank: true, formulae: [`"${opts.join(",")}"`] };
+        }
+      }
+      const rnote = rs.getRow(4 + held.length + blanks + 1);
+      rnote.getCell(1).value = ROW_TAB_NOTE;
+      rnote.getCell(1).font = { italic: true, size: 9, color: { argb: "FF6F6C7A" } };
+    }
 
     const buf = await wb.xlsx.writeBuffer();
     const file = `${name.replace(/[^\w -]+/g, "")} — ${runTitle}`.slice(0, 80).trim();
@@ -4589,6 +4667,8 @@ export async function readStepSheet(task: any, buf: Buffer) {
 
     const known = new Map(sheetFields(task).map((f: any) => [String(f.var), f]));
     const answers: Record<string, string> = {};
+    /** Tables come back as rows, not strings, so they are gathered apart and merged at the end. */
+    const rowAnswers: Record<string, Record<string, string>[]> = {};
     const unknown: string[] = [];
     const text = (v: any): string => {
       if (v == null) return "";
@@ -4609,7 +4689,49 @@ export async function readStepSheet(task: any, buf: Buffer) {
       if (!known.has(key)) { unknown.push(key); return; }
       if (val) answers[key] = val;
     });
-    if (!Object.keys(answers).length) {
+    /**
+     * AND THE TABLES, A TAB EACH — see buildStepSheet for the layout.
+     *
+     * Found by the key in B1 rather than by the tab's name, which a person may rename and Excel
+     * truncates at 31 characters anyway. A tab belonging to another step's sheet is ignored here
+     * and reported as such, the same as a stray row on the first sheet: the officer checks what
+     * came back before it becomes the record.
+     *
+     * A row is kept when ANY of its cells has something in it. The alternative — requiring every
+     * column — drops the manager whose email nobody has yet, which is the row most worth keeping.
+     */
+    const rowCaps = new Map(rowFields(task).map((c: any) => [String(c.var), c]));
+    const tables: string[] = [];
+    for (const sheet of wb.worksheets) {
+      if (sheet === ws) continue;
+      const key = String(sheet.getCell(1, 2).value ?? "").trim();
+      const cap: any = key ? rowCaps.get(key) : null;
+      if (!cap) { if (key) unknown.push(key); continue; }
+
+      const colVars: string[] = [];
+      sheet.getRow(3).eachCell({ includeEmpty: true }, (cell, i) => { colVars[i - 1] = text(cell.value).trim(); });
+      if (!colVars.filter(Boolean).length) continue;
+
+      const rows: Record<string, string>[] = [];
+      sheet.eachRow((row, i) => {
+        if (i < 4) return;
+        if (text(row.getCell(1).value).trim() === ROW_TAB_NOTE) return;   // the tab's own footnote
+        const one: Record<string, string> = {};
+        let any = false;
+        colVars.forEach((v, j) => {
+          if (!v) return;
+          const val = text(row.getCell(j + 1).value).trim();
+          if (val) any = true;
+          one[v] = val;
+        });
+        if (any) rows.push(one);
+      });
+      if (!rows.length) continue;
+      rowAnswers[key] = rows;
+      tables.push(`${cap.label || key}: ${rows.length} row(s)`);
+    }
+
+    if (!Object.keys(answers).length && !Object.keys(rowAnswers).length) {
       throw new Error(unknown.length
         ? "Nothing in that sheet matches this step — it looks like the sheet for a different step"
         : "That sheet has no answers filled in");
@@ -4626,7 +4748,16 @@ export async function readStepSheet(task: any, buf: Buffer) {
       if (hit) answers[k] = hit; else bad.push(`${f.label || k}: "${v}" is not one of ${opts.join(" / ")}`);
     }
     if (bad.length) throw new Error(bad.join("; "));
-    return { answers, filled: Object.keys(answers).length, of: known.size, ignored: unknown.length };
+    // The tables ride back with the rest. Counted separately in `filled` so the officer is told
+    // "9 answers" rather than "4 answers" for a sheet that brought back five managers.
+    for (const [k, v] of Object.entries(rowAnswers)) (answers as any)[k] = v as any;
+    return {
+      answers,
+      filled: Object.keys(answers).length,
+      of: known.size + rowCaps.size,
+      ignored: unknown.length,
+      tables,
+    };
   }
 }
 

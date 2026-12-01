@@ -52,6 +52,9 @@ export const EXPECTED: string[] = [
   // A field carried from an earlier step: shown when there was an answer, asked when there was
   // not — and what it collects then has to land on the real variable, not just the local copy.
   "carried-field-check.ts",
+  // A table travels on the sheet too — a tab each, out and back. Most of what a client supplies
+  // for the CR is a table, and none of it used to leave the building.
+  "sheet-tables-check.ts",
   // Nothing opens a case by itself. Mostly a grep of the source, on purpose — the rule fails by
   // somebody adding a sixth place that starts a run, not by the five changing their minds.
   "autostart-rule-check.ts",

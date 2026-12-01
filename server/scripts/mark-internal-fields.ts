@@ -33,6 +33,10 @@ const OURS: Record<string, string[]> = {
     "misaPortalNafathId",
     "misaPortalPass",     // a credential, and never a question for a client
   ],
+  cr_request: [
+    "crRequestedOn",      // the date WE lodged it
+    "crRequestNo",        // the number the Ministry gave US
+  ],
 };
 
 const tpl = await prisma.workflowTemplate.findFirst({ where: { name: TPL } });
