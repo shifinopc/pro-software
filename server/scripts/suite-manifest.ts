@@ -246,6 +246,9 @@ export const TOOLS: string[] = [
   // Teaches the installed Business Setup template the six setup shapes: every shape runs the
   // partners step, and the two shell fields follow who provides the shells. --apply to write.
   "add-setup-shapes",
+  // Drops the duplicate parent-company-name box from the partners step and stops demanding a
+  // company name months before the Ministry approves one. --apply to write.
+  "tidy-partners-step",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",
