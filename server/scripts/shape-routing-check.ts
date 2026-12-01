@@ -14,6 +14,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { prisma } from "../src/db.js";
 
 const delivery = readFileSync(join(import.meta.dirname, "..", "src", "delivery.ts"), "utf8");
@@ -29,7 +31,17 @@ const delivery = readFileSync(join(import.meta.dirname, "..", "src", "delivery.t
 }
 
 // ── and the templates exist, one per shape, each its own ───────────────────────────────────────
-const SHAPES = ["service", "trading", "plain", "client_parent_and_shells", "client_parent_shells_by_us", "client_shells_parent_by_us"];
+/**
+ * Read from the composer rather than written out here. The catalogue grows — six became eleven
+ * when the Premium Residency shapes arrived — and a list in a check is a list somebody forgets,
+ * which turns "every shape has a flow" into "the six I thought of have a flow".
+ */
+const SHAPES = (() => {
+  const html = readFileSync(join(import.meta.dirname, "..", "..", "index.html"), "utf8");
+  const m = html.match(/const QC_SHAPES9 = (\[[\s\S]*?\]);/);
+  assert.ok(m, "QC_SHAPES9 is gone from the quotation composer");
+  return (new Function(`return ${m![1]}`)() as [string, string, string][]).map(x => x[0]);
+})();
 async function main() {
   const tagged = await prisma.workflowTemplate.findMany({
     where: { setupShape: { not: null }, retired: false },

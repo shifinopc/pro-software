@@ -75,6 +75,14 @@ const SHAPES = [
   "client_parent_and_shells",   // the client holds both
   "client_parent_shells_by_us", // the client holds the parent, we form the shells
   "client_shells_parent_by_us", // the client holds the shells, we acquire the parent
+  // Held under a Saudi Premium Residency holder, who can own a company outright: the service
+  // shape therefore has no foreign parent at all, and the four trading shapes are the same
+  // arrangements of parent and shells as above.
+  "pr_service",
+  "pr_both_by_us",
+  "pr_both_client",
+  "pr_parent_client_shells_by_us",
+  "pr_shells_client_parent_by_us",
 ];
 
 export async function startDeliveryForQuotation(quotationId: string, opts: { actor?: string } = {}): Promise<DeliveryResult> {

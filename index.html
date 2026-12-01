@@ -12706,7 +12706,7 @@
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#A9A6B4" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
                 </div>
                 <sc-if value="{{ qcShapeOpen }}" hint-placeholder-val="{{ false }}">
-                  <div data-dd class="qc-dd" style="min-width:330px; max-height:252px; top:{{ qcShapeTop }}; bottom:{{ qcShapeBottom }};">
+                  <div data-dd class="qc-dd" style="min-width:330px; max-height:{{ qcShapeMaxPx }}; top:{{ qcShapeTop }}; bottom:{{ qcShapeBottom }};">
                     <sc-for list="{{ qcShapeOpts }}" as="sh" hint-placeholder-count="4">
                       <!-- ONE LINE EACH, and the meaning on hover and under the pill.
                            Seven two-line rows are ~310px of panel against the 190px cap, and the
@@ -52426,6 +52426,20 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
        'A trading company: the client holds the parent and the firm forms the shells.'],
       ['client_shells_parent_by_us', 'Business setup with client shell company, parent company by us',
        'A trading company: the client holds the shells and the firm acquires the parent.'],
+      // ── held under a Premium Residency holder ───────────────────────────────────────────
+      // A Saudi Premium Residency holder can own a company outright, so the service shape needs
+      // no foreign parent at all, and the trading shapes are the same four arrangements of
+      // parent and shells as above.
+      ['pr_service', 'Business setup using Premium Resident holder — service company',
+       'Held under a Premium Residency holder. No foreign parent at all.'],
+      ['pr_both_by_us', 'Business setup using Premium Resident holder — trading, acquisition and shell company by us',
+       'Held under a Premium Residency holder. The firm acquires the parent and forms the shells.'],
+      ['pr_both_client', 'Business setup using Premium Resident holder — trading, client already has both',
+       'Held under a Premium Residency holder. The client already holds the parent and the shells.'],
+      ['pr_parent_client_shells_by_us', 'Business setup using Premium Resident holder — trading, client-owned parent, shell company by us',
+       'Held under a Premium Residency holder. The client holds the parent and the firm forms the shells.'],
+      ['pr_shells_client_parent_by_us', 'Business setup using Premium Resident holder — trading, client-owned shell company, parent by us',
+       'Held under a Premium Residency holder. The client holds the shells and the firm acquires the parent.'],
     ];
 
     const _qcShapeRequired9 = () => {
@@ -53301,6 +53315,9 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
             : (need9 ? 'This deal is for a company setup, so the shape is required — it decides which steps the case runs.'
                      : 'Choose a shape to sell a company setup — it decides which steps the case runs.'),
           qcShapeOpen: open9,
+          // Measured when it opened; the fallback is for the first paint and for a browser that
+          // refused the measurement, and is small enough to fit anywhere.
+          qcShapeMaxPx: (Number(this.state.qcShapeMax) > 0 ? Number(this.state.qcShapeMax) : 240) + 'px',
           qcShapeTop: this.state.qcShapeUp ? 'auto' : 'calc(100% + 5px)',
           qcShapeBottom: this.state.qcShapeUp ? 'calc(100% + 5px)' : 'auto',
           /**
@@ -53318,19 +53335,32 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
            */
           qcShapeToggle: () => {
             if (open9) return this.setState({ openDd: null });
-            let up9 = false;
+            /**
+             * THE PANEL IS CUT TO THE ROOM IT HAS, rather than to a number somebody chose.
+             *
+             * It used to ask for a fixed height that fitted the options exactly — fine for seven,
+             * and a lie at twelve, which is what the list became when the Premium Residency shapes
+             * were added. A panel taller than the space is CLIPPED by the dialog, and the clipped
+             * strip cannot be scrolled to: scrolling moves content through the visible part, so
+             * the end of the list sits where nothing reaches it.
+             *
+             * So: pick the roomier side, then cap the panel at that room less a margin. It scrolls
+             * inside itself, which is fine — what is never fine is scrolling to an end that is not
+             * on screen. Measured at the moment it opens, because the room depends on where the
+             * dialog happens to be scrolled.
+             */
+            let up9 = false, max9 = 0;
             try {
               const el9 = document.querySelector('[data-qcshape-pill]');
               const box9 = el9 && el9.closest('[data-hidescroll]');
               if (el9 && box9) {
                 const r9 = el9.getBoundingClientRect(), b9 = box9.getBoundingClientRect();
-                // What the panel actually needs: every option at once, plus the 5px gap. Asking
-                // for less is how it ends up half inside the dialog and half in the clipped strip.
-                const want9 = 257;
-                up9 = (b9.bottom - r9.bottom) < want9 && (r9.top - b9.top) > (b9.bottom - r9.bottom);
+                const below9 = b9.bottom - r9.bottom, above9 = r9.top - b9.top;
+                up9 = above9 > below9;
+                max9 = Math.max(140, Math.round((up9 ? above9 : below9) - 14));
               }
-            } catch (e9) { up9 = false; }
-            this.setState({ openDd: 'qcshape', qcShapeUp: up9 });
+            } catch (e9) { up9 = false; max9 = 0; }
+            this.setState({ openDd: 'qcshape', qcShapeUp: up9, qcShapeMax: max9 });
           },
           qcShapeOpts: [none9].concat(QC_SHAPES9).map(([k9, lab9, desc9]) => ({
             label: lab9, desc: desc9,

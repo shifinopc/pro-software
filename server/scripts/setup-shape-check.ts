@@ -56,13 +56,14 @@ const shapes = (() => {
 })();
 {
   const keys = shapes.map(s => s[0]);
-  // Two facts crossed — who provides the parent, who provides the shells — and the firm sells
-  // every combination. The first three keys are the originals and must not be renamed: they are
-  // written on quotations and runs already made.
-  assert.deepEqual([...keys].sort(), [
-    "client_parent_and_shells", "client_parent_shells_by_us", "client_shells_parent_by_us",
-    "plain", "service", "trading",
-  ], `the composer offers ${JSON.stringify(keys)}`);
+  /**
+   * The catalogue grows — six shapes became eleven when the firm added the Premium Residency
+   * ones — so this does not pin a list somebody has to come and edit. It pins the things that
+   * actually break:
+   *
+   *   · the console and the server offering DIFFERENT shapes, which is a pick silently ignored;
+   *   · an original key disappearing, which orphans every quotation and run carrying it.
+   */
   const SERVER_SHAPES = (() => {
     const m = delivery.match(/const SHAPES = \[([\s\S]*?)\];/);
     assert.ok(m, "the server's accept-list is gone");
@@ -70,6 +71,12 @@ const shapes = (() => {
   })();
   assert.deepEqual([...SERVER_SHAPES].sort(), [...keys].sort(),
     `the server accepts ${JSON.stringify(SERVER_SHAPES)} and the composer offers ${JSON.stringify(keys)} — a pick the server refuses is silently ignored`);
+  for (const original of ["service", "trading", "plain"]) {
+    assert.ok(keys.includes(original),
+      `"${original}" is gone — every quotation and run already written carries it`);
+  }
+  assert.equal(new Set(keys).size, keys.length, `the composer offers a shape twice: ${JSON.stringify(keys)}`);
+
   for (const [k, label, desc] of shapes) {
     assert.equal(k, k.toLowerCase(), `"${k}" is not lower case — the server compares it as typed`);
     assert.ok(label && desc, `"${k}" has no label or no explanation, so the officer is choosing a word`);
@@ -166,19 +173,67 @@ const shapes = (() => {
   assert.ok(/qcShapeTop: this\.state\.qcShapeUp \? 'auto'/.test(html)
     && /qcShapeBottom: this\.state\.qcShapeUp \? 'calc\(100% \+ 5px\)'/.test(html),
     "the panel can no longer open upward, so it clips again whenever the dialog is scrolled down");
-  // Tall enough for every option at once: a panel that scrolls is the one that loses its last
-  // rows into the dialog's clipped strip, where scrolling cannot reach them.
+  /**
+   * THE PANEL IS CUT TO THE ROOM IT HAS, not to a number.
+   *
+   * A fixed height fitted seven options and lied at twelve, which is what the list became when
+   * the Premium Residency shapes arrived. A panel taller than the space is clipped by the dialog,
+   * and the clipped strip cannot be scrolled to — scrolling moves content through the VISIBLE
+   * part, so the end of the list sits where nothing reaches it. The height is measured when the
+   * panel opens, on the roomier side, which is the only answer that survives the list growing.
+   */
+  assert.ok(/max-height:\{\{ qcShapeMaxPx \}\}/.test(html),
+    "the panel's height is a fixed number again — it fits today's list and clips the next one");
+  assert.ok(/qcShapeMax: max9/.test(html) && /Math\.max\(140, Math\.round\(\(up9 \? above9 : below9\) - 14\)\)/.test(html),
+    "the panel no longer measures the room it has when it opens");
+
+  // NOT gated: hiding it is the bug this fixed, and it must not come back.
+  assert.ok(!/qcShapeShow/.test(html),
+    "the control is gated again — it disappears on the quotations that most need it");
+  // Opening a menu already costs a render pass in this runtime; picking what is already picked
+  // must not cost a second one.
+  assert.ok(/k9 === cur9 \? \{ openDd: null \}/.test(html),
+    "re-picking the option already chosen spends a render pass to change nothing");
+  assert.ok(/none9 = \['', 'Not a company setup'/.test(html),
+    "there is no way back to 'not a setup' once a shape has been chosen");
+  assert.ok(/\[none9\]\.concat\(QC_SHAPES9\)/.test(html), "the blank option is not in the list");
+
+  // ── REQUIRED WHEN THE DEAL IS FOR A SETUP ────────────────────────────────────────────────
+  //
+  // Asked of the deal's PRODUCT, not of the words on a line: a quotation opened from a deal is
+  // titled "New business - Acme" and says nothing about setups. Left unanswered the server falls
+  // back to reading the lines for "formation", which is right often enough to be dangerous — it is
+  // silent, and the case opens either way.
+  assert.ok(/const _qcShapeRequired9 = \(\) => \{/.test(html),
+    "the requirement test is gone, so a setup deal can be quoted without saying which setup");
+  assert.ok(/qcDealProductId: deal\.productId \|\| null/.test(html),
+    "the deal's product is not carried onto the quotation, so the requirement can never fire");
+  assert.ok(/qcDealId: null, qcDealProductId: null/.test(html),
+    "a fresh quotation would inherit the last deal's product and demand a shape for nothing");
+  assert.ok(/if \(_qcShapeRequired9\(\) && !String\(this\.state\.qcShape \|\| ''\)\.trim\(\)\)/.test(html),
+    "Save does not refuse a setup quotation with no shape — the marker would be decoration");
   {
-    const m = html.match(/qc-dd" style="min-width:\d+px; max-height:(\d+)px/);
-    assert.ok(m, "the panel's height is no longer set on the control");
-    const cap = Number(m![1]);
-    const need = (shapes.length + 1) * 31 + 10;   // one row each, plus "Not a company setup", plus padding
-    assert.ok(cap >= need,
-      `the panel caps at ${cap}px and its ${shapes.length + 1} options need about ${need}px — it would scroll, and a scrolling panel is what gets clipped`);
-    const w = html.match(/const want9 = (\d+);/);
-    assert.ok(w && Number(w![1]) >= cap,
-      "the room the panel asks for before opening downward is less than its own height, so it can still open into a space it does not fit");
+    const scan = html.slice(html.indexOf("_qcShapeRequired9 = "), html.indexOf("_qcShapeRequired9 = ") + 2400);
+    assert.ok(/b9\.var === 'setupKind'/.test(scan),
+      "the requirement no longer asks which workflow uses setupKind, so it is matching words again");
+    assert.ok(/showIf\.var === 'setupKind'/.test(scan),
+      "the requirement looks at BRANCHES only — the template branches nowhere on setupKind now, so it would never fire");
   }
+  assert.ok(/\{\{ qcShapeRequired \}\}/.test(html), "nothing on screen says the field is required");
+
+  // ── THE PANEL HAS TO BE REACHABLE ────────────────────────────────────────────────────────
+  //
+  // It is absolutely positioned and the dialog body clips it, so a panel taller than the room
+  // below the pill loses its last rows into the clipped strip — where no amount of scrolling
+  // reaches them, because scrolling moves content through the VISIBLE part. Seven options cross
+  // that line on a dialog scrolled anywhere but the top.
+  assert.ok(/data-qcshape-pill/.test(html),
+    "the pill cannot be found at click time, so the panel can no longer measure its room");
+  assert.ok(/closest\('\[data-hidescroll\]'\)/.test(html),
+    "the panel measures against something other than the dialog's own scroll box");
+  assert.ok(/qcShapeTop: this\.state\.qcShapeUp \? 'auto'/.test(html)
+    && /qcShapeBottom: this\.state\.qcShapeUp \? 'calc\(100% \+ 5px\)'/.test(html),
+    "the panel can no longer open upward, so it clips again whenever the dialog is scrolled down");
 
   // Saved, and still there when the quotation is reopened.
   assert.ok(/setupShape: this\.state\.qcShape \|\| null/.test(html), "the chosen shape is never sent to the server");
