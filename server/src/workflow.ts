@@ -1265,22 +1265,8 @@ export async function runFrontier(inst: any, g: Graph, frontier: string[]) {
          * same contract as the rest of a task's snapshot. A name corrected here stays corrected,
          * and re-opening the step does not undo the officer's work.
          */
-        for (const cap of (Array.isArray(c.captures) ? c.captures : [])) {
-          const from = cap?.seedFrom;
-          if (!from?.var || !cap?.var) continue;
-          const already = vars[cap.var];
-          if (Array.isArray(already) && already.length) continue;
-          const src = vars[from.var];
-          if (!Array.isArray(src) || !src.length) continue;
-          const col = String(from.column ?? "name"), into = String(from.into ?? col);
-          const rows = src
-            .map((r: any) => String((r && typeof r === "object" ? r[col] : r) ?? "").trim())
-            .filter(Boolean)
-            .map((name: string) => ({ [into]: name }));
-          if (!rows.length) continue;
-          vars[cap.var] = rows;
-          await log("rows.seeded", nodeId,
-            `${cap.label ?? cap.var} — ${rows.length} row(s) carried from "${from.var}"`);
+        for (const seeded of seedRows(c.captures, vars)) {
+          await log("rows.seeded", nodeId, `${seeded.label} — ${seeded.rows} row(s) carried from "${seeded.from}"`);
         }
         // Snapshot the effective checklist (dynamic rule → variables, else static) so later template edits don't change in-flight runs.
         const items = await resolveChecklist(c, vars);
@@ -1944,6 +1930,38 @@ export async function resumeDueDelays(): Promise<{ waiting: number; resumed: num
       const open = await prisma.workflowTask.count({ where: { instanceId: inst.id, status: "active" } });
       if (open === 0) await finalizeInstance(fresh, String((fresh.variables as any)?._result || "completed").toLowerCase(), null, "Auto-close after delay");
     }
+  }
+  return out;
+}
+
+/**
+ * Fill any rows capture that says `seedFrom` from a rows answer the run already holds.
+ *
+ * Mutates `vars` and reports what it did, so the caller can write the run and log it. Pulled out
+ * of the task-creation path because creation is not the only moment it matters: a task that was
+ * ALREADY OPEN when the template learned to carry the names has nothing to show, and re-pointing
+ * it brings the questions forward without the answers.
+ *
+ * Only while the table is still empty, wherever it is called from: once the officer has touched
+ * it, their work is the record.
+ */
+export function seedRows(captures: any, vars: Record<string, any>): { label: string; from: string; rows: number }[] {
+  const out: { label: string; from: string; rows: number }[] = [];
+  for (const cap of (Array.isArray(captures) ? captures : [])) {
+    const from = cap?.seedFrom;
+    if (!from?.var || !cap?.var) continue;
+    const already = vars[cap.var];
+    if (Array.isArray(already) && already.length) continue;
+    const src = vars[from.var];
+    if (!Array.isArray(src) || !src.length) continue;
+    const col = String(from.column ?? "name"), into = String(from.into ?? col);
+    const rows = src
+      .map((r: any) => String((r && typeof r === "object" ? r[col] : r) ?? "").trim())
+      .filter(Boolean)
+      .map((name: string) => ({ [into]: name }));
+    if (!rows.length) continue;
+    vars[cap.var] = rows;
+    out.push({ label: String(cap.label ?? cap.var), from: String(from.var), rows: rows.length });
   }
   return out;
 }
@@ -3186,6 +3204,28 @@ R.post("/templates/:id/repoint", requireAuth, requireStaff, requireWriteRole, as
         data: { captures: n.config?.captures ?? [], instructions: n.config?.instructions ?? null },
       });
       updated += r.count;
+      /**
+       * BRINGING THE QUESTIONS FORWARD BRINGS THE ANSWERS WITH THEM.
+       *
+       * A table that says `seedFrom` is filled when its task is created. A task already OPEN when
+       * the template learned to carry the names was created before that, so it came forward with
+       * an empty table and the officer was asked to type names the run already knew — which is
+       * the whole thing this was meant to stop.
+       */
+      for (const taskId of e.taskIds) {
+        const task = await prisma.workflowTask.findUnique({ where: { id: taskId }, select: { instanceId: true } });
+        if (!task) continue;
+        const inst = await prisma.workflowInstance.findUnique({ where: { id: task.instanceId }, select: { id: true, variables: true } });
+        if (!inst) continue;
+        const vars: Record<string, any> = (inst.variables && typeof inst.variables === "object") ? { ...(inst.variables as any) } : {};
+        const seeded = seedRows(n.config?.captures, vars);
+        if (!seeded.length) continue;
+        await prisma.workflowInstance.update({ where: { id: inst.id }, data: { variables: vars } });
+        for (const sd of seeded) {
+          await prisma.workflowLog.create({ data: { instanceId: inst.id, nodeId: e.nodeId, action: "rows.seeded",
+            detail: `${sd.label} — ${sd.rows} row(s) carried from "${sd.from}"`, actor: "engine", at: nowISO() } }).catch(() => {});
+        }
+      }
     }
     await logAudit({ action: "workflow.repoint_open_tasks", actorId: (req as any).auth?.sub,
       detail: `${t.name}: ${updated} open task(s) on ${stale.map(e => `"${e.label}"`).join(", ")}` });

@@ -41927,6 +41927,17 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       // alone, so "Late payment amount" went on being asked, and counted as missing, after the
       // officer had answered "Late payment charged? No" on a step further down the form.
       const _runCaps9 = [].concat((selStep.captures || []), ...(_chainSteps9.map(st9 => st9.captures || [])));
+      /**
+       * A carried field with nothing behind it. `cap` holds what the form has, the run holds what
+       * earlier steps gave it; neither having anything is the case this exists for.
+       */
+      const _carriedEmpty9 = (c9) => {
+        if (!c9 || !c9.readOnly || !c9.fromVar) return false;
+        const runVars9 = (selStep.runVars && typeof selStep.runVars === 'object') ? selStep.runVars : {};
+        const held9 = runVars9[c9.fromVar];
+        const own9 = cap[c9.var];
+        return String(held9 == null ? '' : held9).trim() === '' && String(own9 == null ? '' : own9).trim() === '';
+      };
       const _capVis = (() => {
         const shown = {}, eff = {};
         // THE RUN'S OWN ANSWERS FIRST — a condition may name one of them rather than a field on
@@ -42055,8 +42066,21 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           isFiles: c.type === 'files',
           // A capture carried in from an earlier step can be LOCKED: shown as the record it is,
           // not offered as a question this step gets to answer again.
-          isText: !c.readOnly && !c.options && ['select', 'date', 'money', 'textarea', 'rows', 'files'].indexOf(String(c.type)) < 0,
-          isLocked: !!c.readOnly,
+          /**
+           * LOCKED ONLY WHEN THERE IS SOMETHING TO SHOW.
+           *
+           * A field carried in from an earlier step is the record, not a question — until the
+           * earlier step did not ask it. A case that was running before the field existed reaches
+           * this one with nothing to carry, and a REQUIRED box that cannot be typed in is a step
+           * that can never be completed: the officer is told an answer is missing and given no way
+           * to give it.
+           *
+           * So an empty carried field asks. The server agrees — the earlier answer wins only when
+           * there IS one — so a value typed here lands, and the day the earlier step starts
+           * collecting it, this one goes back to showing it.
+           */
+          isText: (!c.readOnly || _carriedEmpty9(c)) && !c.options && ['select', 'date', 'money', 'textarea', 'rows', 'files'].indexOf(String(c.type)) < 0,
+          isLocked: !!c.readOnly && !_carriedEmpty9(c),
           lockNote: c.fromVar ? 'from an earlier step' : 'not editable here',
           // The engine's own rule, said out loud: required unless the step opted out. A blank one is
           // refused on completion, so the form should say so before the button is pressed.
