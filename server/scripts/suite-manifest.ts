@@ -344,6 +344,9 @@ export const TOOLS: string[] = [
   "gcc-aoa-on-cr",
   // Shapes 13 and 14 — a setup on an Entrepreneur Licence. --apply to write.
   "add-entrepreneur-shapes",
+  // Renames a payment terms set; the composer finds sets by moment, never by title.
+  // --apply to write.
+  "rename-terms-set",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.

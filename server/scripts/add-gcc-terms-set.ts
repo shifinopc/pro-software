@@ -20,7 +20,10 @@
 import { prisma } from "../src/db.js";
 
 const APPLY = process.argv.includes("--apply");
-const NAME = "Business setup — GCC holder (no MISA)";
+// Named for what it DOES, not for the first shape that needed it: two shapes bill on the CR
+// now (the GCC holder, and an Entrepreneur Licence where the client already holds the MISA
+// licence), and a set named after one of them is a set the person selling the other scrolls past.
+const NAME = "Business setup — no MISA (paid on the CR)";
 const MOMENT = "Upon approval of the CR";   // must read exactly as the stage invoice step asks
 const ROWS = [
   { pct: 50, basis: "prof", label: "Upon signing of the agreement" },
