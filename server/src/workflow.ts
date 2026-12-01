@@ -1216,6 +1216,39 @@ export async function runFrontier(inst: any, g: Graph, frontier: string[]) {
         const existing = await prisma.workflowTask.findFirst({ where: { instanceId: inst.id, nodeId, status: "active" } });
         if (existing) break;
         const c = node.config ?? {};
+
+        /**
+         * A STEP THAT ONLY APPLIES TO SOME CASES, SAID ON THE STEP.
+         *
+         * One workflow serves six shapes of company setup, and the steps differ between them. Until
+         * now the only way to run a step for some shapes and not others was a decision node and a
+         * pair of edges — which means editing the SHARED chain. So adding a step for the trading
+         * route rewired the route every other shape walks, and a case already running on another
+         * shape picked the change up at its next step. "Edit one shape's flow" and "leave the other
+         * shapes alone" could not both be true.
+         *
+         * `appliesIf: { var, in | equals }` is the same condition a capture's `showIf` uses, applied
+         * to the whole step: when it does not hold, the run walks straight past and the log says
+         * which answer sent it past. A step added this way is INERT for every shape it does not
+         * name — including for runs already in flight — so one shape's flow can be edited without
+         * touching another's.
+         *
+         * Absent, a step applies to everything, so every step that exists today is unaffected.
+         */
+        if (c.appliesIf?.var) {
+          const cond = c.appliesIf;
+          const got = String(vars[String(cond.var)] ?? "").trim().toLowerCase();
+          const list = cond.in == null ? null
+            : (Array.isArray(cond.in) ? cond.in : String(cond.in).split(",")).map((x: any) => String(x).trim().toLowerCase()).filter(Boolean);
+          const want = String(cond.equals ?? "").trim().toLowerCase();
+          const applies = list ? list.includes(got) : (want ? got === want : got !== "");
+          if (!applies) {
+            await log("step.skipped", nodeId,
+              `${node.label ?? nodeId} — ${cond.var} is ${got ? `"${got}"` : "unanswered"}, and this step is for ${list ? list.join(", ") : want || "any answer"}`);
+            queue.push(...nextTargets(g, nodeId));
+            break;
+          }
+        }
         // Snapshot the effective checklist (dynamic rule → variables, else static) so later template edits don't change in-flight runs.
         const items = await resolveChecklist(c, vars);
         const role = c.assigneeRole || c.approverRole || null;

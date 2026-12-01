@@ -168,6 +168,19 @@ export function validateGraph(graph: any, tpl?: { trigger?: string | null; trigg
       }
     }
 
+    /**
+     * A step that names the answers it applies to has to name a real one. `appliesIf` with no
+     * variable is a step that runs for everybody while looking as though it does not — which is
+     * the one failure a reader cannot see on the canvas.
+     */
+    if ((n.type === "task" || n.type === "approval") && c.appliesIf) {
+      if (!String(c.appliesIf.var ?? "").trim()) {
+        out.push({ level: "warning", nodeId: n.id, node: nameOf(n), message: `"${nameOf(n)}" says it only applies sometimes but names no answer to test, so it runs every time.` });
+      } else if (c.appliesIf.in == null && !String(c.appliesIf.equals ?? "").trim()) {
+        out.push({ level: "warning", nodeId: n.id, node: nameOf(n), message: `"${nameOf(n)}" applies when "${c.appliesIf.var}" has any answer at all — if you meant particular ones, list them.` });
+      }
+    }
+
     if (n.type === "delay") {
       const hours = Number(c.hours) > 0 ? Number(c.hours) : (Number(c.days) > 0 ? Number(c.days) * 24 : 0);
       // A wait can name a DATE instead of a span (`untilVar` + optional `leadDays`), which has no
