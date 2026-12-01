@@ -340,6 +340,8 @@ export const TOOLS: string[] = [
   "rejection-route-check",
   // Drives a case through refused → corrected → approved. Scratch database only.
   "rejection-loop-check",
+  // Shape 12 files the Articles with the CR rather than a step later. --apply to write.
+  "gcc-aoa-on-cr",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
