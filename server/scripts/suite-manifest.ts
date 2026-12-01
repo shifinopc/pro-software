@@ -289,6 +289,9 @@ export const TOOLS: string[] = [
   // A dated copy of a workflow as it stands, as a file — what the flow was on the day a case went
   // through it. A record, not a lock.
   "snapshot-workflow",
+  // Asks for the parent company name once, on the step that collects its papers — the only place
+  // in the flow where the parent exists for every shape. --apply to write.
+  "parent-name-once",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",

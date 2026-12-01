@@ -49,31 +49,13 @@ const ocaps: any[] = owners.config?.captures ?? [];
 console.log(`"${tpl.name}" — ${tpl.active ? "ACTIVE" : "inactive"}\n`);
 const changes: string[] = [];
 
-// ── 1 · the name is typed where the structure is agreed ───────────────────────────────────────
-if (pcaps.some(c => c?.var === "parentCompanyName")) {
-  console.log('  · "Partners and documents" already asks for the parent company name');
-} else {
-  // First, not beside "Company name wanted for the business": they are different questions and
-  // standing next to each other is what made them look like one.
-  pcaps.unshift({ var: "parentCompanyName", type: "text", label: "Parent company name", required: true });
-  partners.config = { ...(partners.config ?? {}), captures: pcaps };
-  changes.push(`"Parent company name" asked first on "${partners.label}"`);
-}
-
-// ── 2 · and read, not re-asked, where its documents are ───────────────────────────────────────
-{
-  const i = ocaps.findIndex(c => c?.var === "parentCompanyName");
-  if (i >= 0) { ocaps.splice(i, 1); changes.push(`the typed copy removed from "${owners.label}"`); }
-  if (ocaps.some(c => c?.var === "parentCompanyShown")) {
-    console.log(`  · "${owners.label}" already shows the name it was given`);
-  } else {
-    ocaps.unshift({
-      var: "parentCompanyShown", type: "text", label: "Parent company", required: true,
-      fromVar: "parentCompanyName", readOnly: true,
-    });
-    changes.push(`"${owners.label}" now SHOWS the parent company name above its documents`);
-  }
-}
+// ── 1 and 2 · the parent company name ─────────────────────────────────────────────────────────
+//
+// This script used to put it on "Partners and documents" and show a read-only copy here. It does
+// not any more, and the reason is worth keeping: on a setup where the FIRM acquires the parent,
+// nobody knows its name when the partners are agreed — the target has not been chosen. The only
+// place it exists for every shape is the step that collects its registration, so that is where it
+// is asked, plainly. See parent-name-once.ts, which is what moved it.
 
 // ── 3 · the shells carry their names across, and appear wherever there are shells ─────────────
 {
