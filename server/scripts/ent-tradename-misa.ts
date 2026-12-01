@@ -26,11 +26,14 @@ import { validateGraph } from "../src/workflow-validate.js";
 const APPLY = process.argv.includes("--apply");
 const CAPS = [
   { var: "tradeNameApproved", type: "text", label: "Reserved name", required: true },
-  { var: "tradeNameRef", type: "text", label: "Reservation ID", required: true },
+  { var: "tradeNameRef", type: "text", label: "Reservation number", required: true },
   { var: "tradeNameExpiry", type: "date", label: "Reservation expires", required: true },
   { var: "misaLicenceNo", type: "text", label: "MISA licence number", required: true },
   { var: "misaLicenceIssued", type: "date", label: "MISA issue date", required: true },
   { var: "misaLicenceExpiry", type: "date", label: "MISA expiry date", required: true },
+  // The licence itself. Its number, dates and the document are one record, and splitting them
+  // across two screens is how a case ends up with a number nobody can check against anything.
+  { var: "misaLicenceDoc", type: "files", label: "MISA licence", required: true, describe: false, maxFiles: 1 },
 ];
 
 const tpl = await prisma.workflowTemplate.findFirst({ where: { setupShape: "ent_client_misa" } });
