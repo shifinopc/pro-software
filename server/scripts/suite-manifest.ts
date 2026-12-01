@@ -334,6 +334,10 @@ export const TOOLS: string[] = [
   "gcc-cr-fields",
   // The national address document, beside the address, on every flow that asks. --apply to write.
   "add-address-doc",
+  // A refused CR or licence can be recorded, and the run goes back to request it again.
+  // --apply to write.
+  "add-rejection-route",
+  "rejection-route-check",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
