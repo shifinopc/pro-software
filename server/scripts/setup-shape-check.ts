@@ -153,6 +153,22 @@ const shapes = (() => {
   }
   assert.ok(/\{\{ qcShapeRequired \}\}/.test(html), "nothing on screen says the field is required");
 
+  // ── THE PANEL HAS TO BE REACHABLE ────────────────────────────────────────────────────────
+  //
+  // It is absolutely positioned and the dialog body clips it, so a panel taller than the room
+  // below the pill loses its last rows into the clipped strip — where no amount of scrolling
+  // reaches them, because scrolling moves content through the VISIBLE part. Seven options cross
+  // that line on a dialog scrolled anywhere but the top.
+  assert.ok(/data-qcshape-pill/.test(html),
+    "the pill cannot be found at click time, so the panel can no longer measure its room");
+  assert.ok(/closest\('\[data-hidescroll\]'\)/.test(html),
+    "the panel measures against something other than the dialog's own scroll box");
+  assert.ok(/qcShapeTop: this\.state\.qcShapeUp \? 'auto'/.test(html)
+    && /qcShapeBottom: this\.state\.qcShapeUp \? 'calc\(100% \+ 5px\)'/.test(html),
+    "the panel can no longer open upward, so it clips again whenever the dialog is scrolled down");
+  assert.ok(/max-height:168px/.test(html),
+    "the panel's cap is gone — an uncapped list of six shapes does not fit under the field");
+
   // Saved, and still there when the quotation is reopened.
   assert.ok(/setupShape: this\.state\.qcShape \|\| null/.test(html), "the chosen shape is never sent to the server");
   assert.ok(/qcShape: raw9\.setupShape \|\| ''/.test(html),

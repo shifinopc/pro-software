@@ -12670,17 +12670,18 @@
             <div data-dd style="margin-top:12px;">
               <div style="font-size:9px; font-weight:700; color:#A9A6B4;">SETUP SHAPE <sc-if value="{{ qcShapeRequired }}" hint-placeholder-val="{{ false }}"><span style="color:#C0353A;">*</span></sc-if></div>
               <div style="position:relative; margin-top:5px;">
-                <div onClick="{{ qcShapeToggle }}" style="display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid {{ qcShapeBd }}; border-radius:9px; padding:8px 10px; font-size:11px; font-weight:600; color:{{ qcShapeFg }}; background:#FCFBFE; cursor:pointer;" style-hover="border-color:#7C00FF;">
+                <div data-qcshape-pill onClick="{{ qcShapeToggle }}" style="display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid {{ qcShapeBd }}; border-radius:9px; padding:8px 10px; font-size:11px; font-weight:600; color:{{ qcShapeFg }}; background:#FCFBFE; cursor:pointer;" style-hover="border-color:#7C00FF;">
                   <span>{{ qcShapeLabel }}</span>
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#A9A6B4" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
                 </div>
                 <sc-if value="{{ qcShapeOpen }}" hint-placeholder-val="{{ false }}">
-                  <div data-dd class="qc-dd" style="min-width:250px;">
+                  <div data-dd class="qc-dd" style="min-width:330px; max-height:168px; top:{{ qcShapeTop }}; bottom:{{ qcShapeBottom }};">
                     <sc-for list="{{ qcShapeOpts }}" as="sh" hint-placeholder-count="4">
-                      <div onClick="{{ sh.pick }}" class="fm-opt" style="display:block; font-weight:{{ sh.weight }}; color:{{ sh.color }};">
-                        <span>{{ sh.label }}</span>
-                        <span style="display:block; font-weight:500; font-size:9.5px; color:#8C8899; margin-top:1px;">{{ sh.desc }}</span>
-                      </div>
+                      <!-- ONE LINE EACH, and the meaning on hover and under the pill.
+                           Seven two-line rows are ~310px of panel against the 190px cap, and the
+                           part below the cap is outside the dialog's own scroll container — where
+                           nothing can reach it. What does not scroll cannot be scrolled off. -->
+                      <div onClick="{{ sh.pick }}" class="fm-opt" title="{{ sh.desc }}" style="font-weight:{{ sh.weight }}; color:{{ sh.color }};"><span>{{ sh.label }}</span></div>
                     </sc-for>
                   </div>
                 </sc-if>
@@ -53188,7 +53189,36 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
             : (need9 ? 'This deal is for a company setup, so the shape is required — it decides which steps the case runs.'
                      : 'Choose a shape to sell a company setup — it decides which steps the case runs.'),
           qcShapeOpen: open9,
-          qcShapeToggle: () => this.setState({ openDd: open9 ? null : 'qcshape' }),
+          qcShapeTop: this.state.qcShapeUp ? 'auto' : 'calc(100% + 5px)',
+          qcShapeBottom: this.state.qcShapeUp ? 'calc(100% + 5px)' : 'auto',
+          /**
+           * WHICH WAY THE PANEL OPENS, decided from the room it actually has.
+           *
+           * The panel is absolutely positioned under the pill and the dialog body CLIPS it, so a
+           * panel taller than the space below is cut off — and the cut-off strip cannot be
+           * reached, however far the panel is scrolled, because scrolling moves content through
+           * the visible part and the last rows end up in the clipped one. Seven options put it
+           * over that line on a dialog scrolled anywhere but the top.
+           *
+           * Measured when it is opened rather than guessed at in CSS, because the room depends on
+           * where the dialog happens to be scrolled. Same state write as opening it, so this
+           * costs no extra render pass.
+           */
+          qcShapeToggle: () => {
+            if (open9) return this.setState({ openDd: null });
+            let up9 = false;
+            try {
+              const el9 = document.querySelector('[data-qcshape-pill]');
+              const box9 = el9 && el9.closest('[data-hidescroll]');
+              if (el9 && box9) {
+                const r9 = el9.getBoundingClientRect(), b9 = box9.getBoundingClientRect();
+                // The panel's own cap, plus the 5px it sits below the pill.
+                const want9 = 173;
+                up9 = (b9.bottom - r9.bottom) < want9 && (r9.top - b9.top) > (b9.bottom - r9.bottom);
+              }
+            } catch (e9) { up9 = false; }
+            this.setState({ openDd: 'qcshape', qcShapeUp: up9 });
+          },
           qcShapeOpts: [none9].concat(QC_SHAPES9).map(([k9, lab9, desc9]) => ({
             label: lab9, desc: desc9,
             weight: k9 === cur9 ? '700' : '500',
