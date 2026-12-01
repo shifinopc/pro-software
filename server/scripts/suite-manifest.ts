@@ -299,6 +299,7 @@ export const TOOLS: string[] = [
   // --apply to write.
   "split-setup-shapes",
   // Takes one field off ONE flow — safe only because the shapes have their own templates now.
+  "add-step-field",
   "drop-step-field",
   // Takes a whole step out of ONE flow and rewires what led to it. Refuses while somebody is
   // standing on it. --apply to write.
