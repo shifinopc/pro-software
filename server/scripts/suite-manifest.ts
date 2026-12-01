@@ -298,6 +298,11 @@ export const TOOLS: string[] = [
   // Clones the shared Business Setup into one template per shape, each pruned to itself.
   // --apply to write.
   "split-setup-shapes",
+  // Takes one field off ONE flow — safe only because the shapes have their own templates now.
+  "drop-step-field",
+  // Moves a case that started before the split onto its own shape's flow, when that flow still
+  // has every step the case has touched. --apply to write.
+  "move-runs-to-shape",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",
