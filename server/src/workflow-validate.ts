@@ -170,7 +170,9 @@ export function validateGraph(graph: any, tpl?: { trigger?: string | null; trigg
 
     if (n.type === "delay") {
       const hours = Number(c.hours) > 0 ? Number(c.hours) : (Number(c.days) > 0 ? Number(c.days) * 24 : 0);
-      if (!hours) out.push({ level: "warning", nodeId: n.id, node: nameOf(n), message: `"${nameOf(n)}" has no duration, so it waits for nothing and the run continues immediately.` });
+      // A wait can name a DATE instead of a span (`untilVar` + optional `leadDays`), which has no
+      // duration to state and is not the mistake this warning is about.
+      if (!hours && !String(c.untilVar ?? "").trim()) out.push({ level: "warning", nodeId: n.id, node: nameOf(n), message: `"${nameOf(n)}" has no duration, so it waits for nothing and the run continues immediately.` });
     }
 
     if (n.type === "issue_document") {

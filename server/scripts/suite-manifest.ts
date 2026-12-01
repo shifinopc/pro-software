@@ -25,6 +25,9 @@ export const EXPECTED: string[] = [
   // The engine, the validator and the builder each declare the node types; this is what stops
   // them drifting again — see the check itself for the day they did.
   "node-types-check.ts",
+  // A wait that ends on a date the run holds, and re-arms when that date is rewritten. Every way it
+  // breaks is silent — see the check.
+  "reservation-clock-check.ts",
   "discount-line-check",
   "auth-failure-check",
   "auth-limit-gate-check",

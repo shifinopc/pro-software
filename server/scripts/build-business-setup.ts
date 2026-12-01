@@ -340,6 +340,62 @@ const nodes: N[] = [
     "Reserve the name and note when the reservation expires.",
     [text("tradeName", "Name reserved"), text("tradeNameRef", "Reference"), date("tradeNameExpiry", "Reservation expires"), money("tradeNameFee", "Fee")],
     ["Name certificate"]),
+  /**
+   * ── The reservation clock ──────────────────────────────────────────────────────────────────
+   *
+   * A reserved trade name EXPIRES, and the CR is seven steps and several weeks away: MISA, a query,
+   * the fee, the licence, the Articles. A name that lapses in the middle of that takes the licence
+   * with it, and nothing in the run said so — the expiry date was collected at the reservation step
+   * and never read again.
+   *
+   * So the reservation gets its own lane, running beside the licence work: sleep until a week before
+   * the date, and if the CR still has no number, put the choice in front of the Setup Executive —
+   * EXTEND the reservation, or PROCEED with the CR request now. Extending asks whether the fee is
+   * paid and, once it is, for the new expiry date, which is written back onto the SAME variable the
+   * wait reads. That is what makes it a loop rather than one reminder: each extension re-arms the
+   * clock against its own new date, for as many extensions as the case needs.
+   *
+   * WHY A LANE AND NOT A STEP IN THE LINE. The prompt has to arrive on a DATE the client owns, while
+   * somebody is mid-way through MISA. A step in the main chain only speaks when the run reaches it,
+   * which is exactly when it is too late to be useful.
+   *
+   * WHY THE LANE ENDS IN A DEAD END AND NOT AT A JOIN. A join waits for every branch, so the case
+   * would hang at it whenever the CR came through early and the clock was still asleep — weeks of a
+   * finished setup held open by a reminder. A path that simply stops lets the clock retire quietly;
+   * the main lane carries the case, and the engine's own zombie guard will not close a run that
+   * still has work open elsewhere. (It does mean the Builder flags "the run ends there" on
+   * `nw_retired`. That warning is about the main line and is wrong here.)
+   */
+  { id: "nw_split", type: "parallel_split", label: "Licence work and the reservation clock" },
+  { id: "nw_wait", type: "delay", label: "Wait until a week before the reservation expires",
+    config: { untilVar: "tradeNameExpiry", leadDays: 7 } },
+  decision("nw_check", "Has the CR come through?", [
+    { var: "crNumber", op: "truthy", key: "done" },
+  ]),
+  task("nw_act", "Trade name reservation expires in a week", "setup_exec", 24,
+    "The reserved name lapses in seven days and the CR has no number yet. Extend the reservation, or proceed with the CR request now — proceeding retires this reminder, so only choose it if the application is going in today.",
+    [date("nwSeenOn", "Checked on")]),
+  task("nw_extend", "Extend the trade name reservation", "setup_exec", 48,
+    "Pay the extension and record the NEW expiry date — the reminder re-arms against whatever you enter here, so a wrong date is a reminder at the wrong time.",
+    [
+      pick("extensionPaid", "Extension fee paid?", "paid,unpaid"),
+      money("extensionFee", "Extension fee", false),
+      // WRITES BACK ONTO `tradeNameExpiry` ON PURPOSE: the wait above reads that one variable, so the
+      // new date has to land on it. Every previous date stays in the run's log, which is where the
+      // history of a reservation belongs — a second variable would only be the same fact twice.
+      // Required, but only once the fee is marked paid: an unpaid attempt has no new date to give,
+      // and a blank one would leave the clock armed against a date already behind us.
+      { ...date("tradeNameExpiry", "New expiry date"), showIf: { var: "extensionPaid", equals: "paid" } },
+    ],
+    ["Updated name certificate"]),
+  decision("nw_paid", "Extension paid?", [
+    { var: "extensionPaid", op: "eq", value: "paid", key: "paid" },
+  ]),
+  // Unpaid is a chase, not a refusal. Two days, so the step comes back round instead of reappearing
+  // the instant it is closed — the name is still reserved until its date either way.
+  { id: "nw_chase", type: "delay", label: "Chase the extension fee", config: { days: 2 } },
+  funnel("nw_retired", "Reservation clock retired"),
+
   task("misa_apply", "MISA investment licence application", "setup_exec", 72,
     "Submit and record the application number.",
     [text("misaAppNo", "Application number"), date("misaSubmittedOn", "Submitted on")],
@@ -440,7 +496,21 @@ const edges: E[] = [
   { from: "g3", to: "datasheet", condition: "approve" },
   { from: "g3", to: "precheck", condition: "reject" },
   { from: "datasheet", to: "tradename" },
-  { from: "tradename", to: "misa_apply" },
+  // The licence work and the reservation clock run side by side from the moment the name is reserved.
+  { from: "tradename", to: "nw_split" },
+  { from: "nw_split", to: "misa_apply" },
+  { from: "nw_split", to: "nw_wait" },
+  { from: "nw_wait", to: "nw_check" },
+  { from: "nw_check", to: "nw_retired", condition: "done" },
+  { from: "nw_check", to: "nw_act", condition: "else" },
+  // Two named edges and no plain one: the engine refuses to route this step until the officer says
+  // which it was, and refusing BEFORE the status write leaves it open rather than stranded.
+  { from: "nw_act", to: "nw_extend", condition: "extend" },
+  { from: "nw_act", to: "nw_retired", condition: "proceed" },
+  { from: "nw_extend", to: "nw_paid" },
+  { from: "nw_paid", to: "nw_wait", condition: "paid" },
+  { from: "nw_paid", to: "nw_chase", condition: "else" },
+  { from: "nw_chase", to: "nw_extend" },
   { from: "misa_apply", to: "misa_query" },
   { from: "misa_query", to: "misa_fee" },
   { from: "misa_fee", to: "licence" },

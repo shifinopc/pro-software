@@ -1042,6 +1042,43 @@ export async function runFrontier(inst: any, g: Graph, frontier: string[]) {
 
       case "delay": {
         const c = node.config ?? {};
+        /**
+         * A WAIT THAT ENDS ON A DATE THE RUN ALREADY KNOWS, not a fixed span from now.
+         *
+         * `hours`/`days` can only express "wait a while", which is useless for a deadline the client
+         * owns — a trade name reservation expires on ITS date, and the firm needs the desk prompted a
+         * week ahead of that date however long ago the name was reserved. `untilVar` names the run
+         * variable holding the date; `leadDays` is how far ahead of it to wake.
+         *
+         * Re-reading the variable on every pass is what makes extension a LOOP: the extension step
+         * writes the new expiry back onto the same variable, and the next pass sleeps to the new date
+         * with nothing to reset.
+         */
+        const untilVar = String(c.untilVar ?? "").trim();
+        if (untilVar) {
+          const raw = String(vars[untilVar] ?? "").trim();
+          const base = raw ? new Date(raw.length <= 10 ? `${raw}T00:00:00Z` : raw) : new Date(NaN);
+          if (isNaN(base.getTime())) {
+            // No date to wait for. Falling through is right — a missing answer must not park the case
+            // forever — but it is not a pause and the log must not pretend it was one.
+            await log("delay.skipped", nodeId, `${node.label ?? "Delay"} — "${untilVar}" holds no date (${raw || "empty"}), so nothing was waited for`);
+            queue.push(...nextTargets(g, nodeId));
+            break;
+          }
+          const lead = Number(c.leadDays) > 0 ? Number(c.leadDays) : 0;
+          const until = base.getTime() - lead * 86_400_000;
+          if (until <= Date.now()) {
+            // The moment is already behind us: the deadline is inside the lead window (or past). Go
+            // straight on, so whatever this wait guards happens NOW rather than never.
+            await log("delay.skipped", nodeId, `${node.label ?? "Delay"} — ${raw} is already within ${lead} day(s), so the run continues immediately`);
+            queue.push(...nextTargets(g, nodeId));
+            break;
+          }
+          vars._delays = vars._delays || {};
+          vars._delays[nodeId] = new Date(until).toISOString();
+          await log("delay.waiting", nodeId, `${node.label ?? "Delay"} — resumes ${new Date(until).toISOString()} (${lead} day(s) before ${raw})`);
+          break;
+        }
         const hours = Number(c.hours) > 0 ? Number(c.hours) : (Number(c.days) > 0 ? Number(c.days) * 24 : 0);
         if (!hours) {
           // Nothing to wait for. Passing straight through is right, but it is not a pause and the run
