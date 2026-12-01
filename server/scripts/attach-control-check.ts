@@ -87,11 +87,20 @@ assert.ok(/\.fcell-btn\{/.test(html) && /class="fcell-btn"/.test(html),
  * document uses it.
  */
 {
-  const bare = [...rendered.matchAll(/<span([^>]*)>&times;<\/span>/g)]
+  // A typed x is not an icon: it inherits the font, sits off-centre and cannot be stroked. Every
+  // one of these became the same SVG the rest of the app removes rows with.
+  const typed = [...rendered.matchAll(/<span([^>]*)>&times;<\/span>/g)].map(m => m[1]);
+  assert.deepEqual(typed, [],
+    `${typed.length} remove button(s) still draw the x as a text character`);
+  // Closing a PANEL is not removing a row from a list, so those two keep their own button.
+  const CLOSERS = ["closeDocList", "closeHist"];
+  const handDrawn = [...rendered.matchAll(/<span([^>]*onClick[^>]*)>\s*<svg[^>]*>\s*<path d="M18 6L6 18M6 6l12 12"/g)]
     .map(m => m[1])
-    .filter(attrs => /onClick/.test(attrs) && !/class="rowx"/.test(attrs));
-  assert.deepEqual(bare, [],
-    `${bare.length} remove button(s) are drawn by hand instead of using .rowx`);
+    .filter(attrs => !/class="rowx"/.test(attrs))
+    .filter(attrs => !CLOSERS.some(c => attrs.includes(c)));
+  assert.deepEqual(handDrawn, [],
+    `${handDrawn.length} remove button(s) draw the shared icon without the shared style`);
+  for (const c of CLOSERS) assert.ok(html.includes(c), `"${c}" is excepted here but no longer exists`);
   assert.ok(/\.rowx:hover\{/.test(html), ".rowx no longer reacts to the pointer");
   assert.ok((html.match(/class="rowx"/g) ?? []).length >= 5,
     "a remove button stopped using the shared style");
