@@ -22,7 +22,12 @@ import { validateGraph } from "../src/workflow-validate.js";
 
 const APPLY = process.argv.includes("--apply");
 const AFTER = "crCompanyAddress";
-const FIELD = { var: "crCompanyAddressDoc", type: "files", label: "National address document", describe: false, maxFiles: 1 };
+/**
+ * `required: false` SAID OUT LOUD. A capture with no `required` key is REQUIRED — the form reads
+ * a missing key as "yes", not as "unspecified" — so leaving it off to mean optional put a red
+ * asterisk on a document the officer may not have yet, and a step nobody could finish without it.
+ */
+const FIELD = { var: "crCompanyAddressDoc", type: "files", label: "National address document", describe: false, maxFiles: 1, required: false };
 
 const tpls = await prisma.workflowTemplate.findMany({ where: { retired: false } });
 const stamp = new Date().toISOString().slice(0, 10).split("-").reverse().join("-");
@@ -36,7 +41,16 @@ for (const tpl of tpls) {
     const caps: any[] = n.config?.captures ?? [];
     const at = caps.findIndex(c => c?.var === AFTER);
     if (at < 0) continue;
-    if (caps.some(c => c?.var === FIELD.var)) { touched.push(`${n.label ?? n.id} (already there)`); continue; }
+    const have = caps.find(c => c?.var === FIELD.var);
+    if (have) {
+      // Added before `required: false` was said out loud, so it asks for a document as a condition
+      // of filing the CR. Corrected in place rather than left to a second script nobody runs.
+      if (have.required === false) { touched.push(`${n.label ?? n.id} (already there)`); continue; }
+      have.required = false;
+      n.config = { ...(n.config ?? {}), captures: caps };
+      touched.push(`${n.label ?? n.id} — no longer required`);
+      continue;
+    }
     caps.splice(at + 1, 0, { ...FIELD });
     n.config = { ...(n.config ?? {}), captures: caps };
     touched.push(`${n.label ?? n.id}`);
