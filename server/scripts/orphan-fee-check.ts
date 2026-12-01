@@ -11,10 +11,20 @@
  * that fires after the POST is a message about a quotation that already exists.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const html = readFileSync(join(import.meta.dirname, "..", "..", "index.html"), "utf8");
+/**
+ * The guard lives in the console, and the console is not in the API container — the image carries
+ * the server, not the page. Said plainly rather than crashing on a missing file, which reads as a
+ * broken check rather than a check that belongs somewhere else.
+ */
+const page = join(import.meta.dirname, "..", "..", "index.html");
+if (!existsSync(page)) {
+  console.log("SKIP: this checks the console, which is not in this container — run it from the repository.");
+  process.exit(0);
+}
+const html = readFileSync(page, "utf8");
 
 const guard = html.indexOf("no payment stage says when this is due");
 assert.ok(guard > 0, "the orphan-fee guard is gone — a fee no stage names would be quoted, agreed and unbillable");
