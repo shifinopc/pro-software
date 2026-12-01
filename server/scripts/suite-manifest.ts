@@ -338,6 +338,8 @@ export const TOOLS: string[] = [
   // --apply to write.
   "add-rejection-route",
   "rejection-route-check",
+  // Drives a case through refused → corrected → approved. Scratch database only.
+  "rejection-loop-check",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
