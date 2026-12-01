@@ -55,6 +55,9 @@ export const EXPECTED: string[] = [
   // A table travels on the sheet too — a tab each, out and back. Most of what a client supplies
   // for the CR is a table, and none of it used to leave the building.
   "sheet-tables-check.ts",
+  // One product, six flows: a sale opens its own shape's template, and a renewal on the same
+  // quotation does not open a company formation.
+  "shape-routing-check.ts",
   // Nothing opens a case by itself. Mostly a grep of the source, on purpose — the rule fails by
   // somebody adding a sixth place that starts a run, not by the five changing their minds.
   "autostart-rule-check.ts",
@@ -292,6 +295,9 @@ export const TOOLS: string[] = [
   // Asks for the parent company name once, on the step that collects its papers — the only place
   // in the flow where the parent exists for every shape. --apply to write.
   "parent-name-once",
+  // Clones the shared Business Setup into one template per shape, each pruned to itself.
+  // --apply to write.
+  "split-setup-shapes",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",

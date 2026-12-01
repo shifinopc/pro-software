@@ -146,6 +146,8 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
    * workflow actually branches on `setupKind`. A firm whose setup service is called something else
    * is still selling a setup, and this is the same question the composer asks to offer the choice.
    */
+  /** The service the SHAPE belongs to — see the loop below, where it decides one line and no other. */
+  let setupSvcId: string | null = null;
   if (SHAPES.includes(String(q.setupShape ?? ""))) {
     const branching = new Set(
       (await prisma.workflowTemplate.findMany({ where: { retired: false }, select: { id: true, graph: true } }))
@@ -158,6 +160,7 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
         .map(t => t.id),
     );
     const setupSvc = services.find(s2 => s2.workflowId && branching.has(s2.workflowId)) ?? null;
+    setupSvcId = setupSvc?.id ?? null;
     if (!setupSvc) {
       // Said rather than swallowed: the quotation sold a shape and the catalogue has nothing to
       // deliver it with, which is a configuration problem somebody has to see.
@@ -167,6 +170,28 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
     }
   }
   if (!lines.length) return { ...empty, reason: "That quotation has no line items to deliver" };
+
+  /**
+   * ONE PRODUCT, SIX FLOWS — the quotation's shape picks which.
+   *
+   * The firm sells Business Setup in six shapes, and they used to share one template: an edit for
+   * the trading flow landed on the five others, including flows already signed off by running real
+   * cases through them. Each shape has its own template now, tagged with the shape it serves.
+   *
+   * Matched on the TAG, not the name, because a name gets tidied and a route must not move when
+   * somebody fixes a label. No tagged template — a shape nobody has built a flow for yet — falls
+   * back to the service's own workflow and says so on the delivery, rather than silently opening
+   * the generic flow and leaving somebody to notice the missing steps weeks later.
+   */
+  const shapeTemplate = SHAPES.includes(String(q.setupShape ?? ""))
+    ? await prisma.workflowTemplate.findFirst({
+        where: { setupShape: String(q.setupShape), active: true, retired: false },
+        select: { id: true, name: true },
+      })
+    : null;
+  if (SHAPES.includes(String(q.setupShape ?? "")) && !shapeTemplate) {
+    out0.push(`a ${q.setupShape} setup was sold, but no active workflow is tagged for that shape — the generic Business Setup flow was used`);
+  }
 
   const out: DeliveryResult = { started: true, tasks: [], runs: 0, unmatched: [], failures: [...out0], absorbed: [], billed: [] };
 
@@ -302,9 +327,19 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
       // somebody accepted is the opposite of that: the sale is made, the flow was chosen on the
       // quotation, and making the officer open the case by hand would only be retyping what the
       // quotation already says.
-      if (svc?.workflowId) {
+      /**
+       * The shape's own flow for the SETUP line, the service's own for everything else.
+       *
+       * A quotation may sell a business setup and an Iqama renewal in the same breath. Reaching
+       * for the shape's template on every line would open the setup flow for the renewal — a
+       * nineteen-step company formation raised against somebody's Iqama, from one dropdown on a
+       * quotation nobody thought was about them.
+       */
+      const useShape = !!svc && !!shapeTemplate && svc.id === setupSvcId;
+      const useWorkflow = useShape ? shapeTemplate!.id : (svc?.workflowId ?? null);
+      if (svc && useWorkflow) {
         try {
-          const run = await startInstance(svc.workflowId, {
+          const run = await startInstance(useWorkflow, {
             title: `${svc.name}${where} — ${q.clientName ?? "Client"}`,
             companyId: q.companyId ?? null,
             clientName: q.clientName ?? null,

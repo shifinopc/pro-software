@@ -1191,6 +1191,18 @@ model Notification {
 // edge  = { id, from, to, label?, condition? }   condition routes decision/approval outcomes (e.g. "approve","reject","<branchKey>","else")
 model WorkflowTemplate {
   id            String             @id @default(cuid())
+
+  /// WHICH SHAPE OF COMPANY SETUP THIS TEMPLATE IS THE FLOW FOR.
+  ///
+  /// The firm sells one product, Business Setup, and six shapes of it — who provides the parent
+  /// company, who provides the shells. They shared one template and one chain of steps, so an edit
+  /// for the trading flow landed on the five others, including flows already signed off.
+  ///
+  /// Tagged here rather than inferred from the name, because a name is edited and a route must not
+  /// change when somebody tidies a label. Null means a template that serves every shape — every
+  /// renewal, and the original Business Setup, which stays as the fallback for a quotation that
+  /// named no shape.
+  setupShape    String?
   // Provenance, for rows that came from a country pack.
   //
   // packKey is the stable identity a pack uses — sa.doctype.iqama — so a re-install recognises this
