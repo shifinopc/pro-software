@@ -17286,11 +17286,34 @@
                   </div>
                   <sc-if value="{{ wdTlAll }}" hint-placeholder-val="{{ false }}">
                     <sc-for list="{{ wdEarlierRows }}" as="s" hint-placeholder-count="3">
-                      <div style="display:flex; align-items:baseline; gap:10px; padding:4px 2px 4px 24px;">
+                      <!-- A finished step opens on to what was recorded on it. The row was its name
+                           and its date, which answers who and when and never what. -->
+                      <div onClick="{{ s.toggleAns }}" style="display:flex; align-items:baseline; gap:10px; padding:4px 2px 4px 24px; cursor:{{ s.ansCursor }};">
                         <span style="font-size:11.5px; color:#57525F; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ s.label }}</span>
                         <div style="flex:1;"></div>
-                        <span style="font-size:10px; color:#A9A6B4; flex-shrink:0; max-width:48%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ s.meta }}</span>
+                        <sc-if value="{{ s.hasAns }}" hint-placeholder-val="{{ true }}">
+                          <span style="font-size:10px; font-weight:700; color:#7C00FF; flex-shrink:0;">{{ s.ansToggleLabel }}</span>
+                        </sc-if>
+                        <span style="font-size:10px; color:#A9A6B4; flex-shrink:0; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ s.meta }}</span>
                       </div>
+                      <sc-if value="{{ s.ansOpen }}" hint-placeholder-val="{{ false }}">
+                        <div style="margin:2px 2px 9px 24px; border-left:2px solid #EFEBF7; padding:2px 0 2px 10px;">
+                          <sc-for list="{{ s.ansRows }}" as="a" hint-placeholder-count="3">
+                            <div style="display:flex; align-items:baseline; gap:8px; padding:3px 0;">
+                              <span style="font-size:9.5px; font-weight:700; letter-spacing:.05em; color:#A9A6B4; flex:0 0 38%; text-transform:uppercase; line-height:1.45;">{{ a.ansLabel }}</span>
+                              <span style="font-size:11.5px; color:#2E2937; flex:1; min-width:0; word-break:break-word; line-height:1.45;">{{ a.ansText }}</span>
+                            </div>
+                            <sc-if value="{{ a.ansHasFiles }}" hint-placeholder-val="{{ false }}">
+                              <sc-for list="{{ a.ansFiles }}" as="f" hint-placeholder-count="1">
+                                <div onClick="{{ f.open }}" style="margin:0 0 4px 38%; font-size:11.5px; font-weight:650; color:#7C00FF; cursor:pointer; display:flex; align-items:center; gap:6px;" style-hover="text-decoration:underline;">
+                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#7C00FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                                  {{ f.fileName }}
+                                </div>
+                              </sc-for>
+                            </sc-if>
+                          </sc-for>
+                        </div>
+                      </sc-if>
                     </sc-for>
                   </sc-if>
                 </sc-if>
@@ -43189,6 +43212,69 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
               // The brief, for the step that is live. It was always on the task; the drawer simply
               // never showed it, so the officer had to open the step to find out what it asks for.
               instr: String((wt2 && wt2.instructions) || (n2.config && n2.config.instructions) || ''),
+              /**
+               * WHAT WAS ACTUALLY RECORDED ON THIS STEP.
+               *
+               * The drawer listed finished steps by name and date and stopped there, so the one
+               * question somebody opens a finished case to ask — what did we put on the CR, which
+               * licence number came back, is the passport on file — could only be answered by
+               * reopening the step, which is a different act with a different meaning.
+               *
+               * Read from the step's OWN questions against the run's answers, so a field a later
+               * step also writes shows here under the label this step asked it by. Attachments are
+               * listed by name and open in the viewer; a table says how many rows it holds, which
+               * is what a glance wants and is honest about not being the table.
+               *
+               * Empty answers are left out. A list of twelve labels with nothing beside them is how
+               * a record comes to look like a form nobody filled in.
+               */
+              ...(() => {
+                const vars4 = (run2 && run2.variables && typeof run2.variables === 'object') ? run2.variables : {};
+                const caps4 = (wt2 && Array.isArray(wt2.captures) && wt2.captures.length)
+                  ? wt2.captures : ((n2.config && n2.config.captures) || []);
+                const out4 = [];
+                for (const c4 of caps4) {
+                  if (!c4 || !c4.var) continue;
+                  const v4 = vars4[c4.var];
+                  if (v4 == null || (typeof v4 === 'string' && !v4.trim())) continue;
+                  const lab4 = String(c4.label || c4.var);
+                  if (String(c4.type) === 'files') {
+                    const fs4 = (Array.isArray(v4) ? v4 : []).filter(f4 => f4 && f4.path);
+                    if (!fs4.length) continue;
+                    out4.push({
+                      ansLabel: lab4, ansText: '', ansHasFiles: true,
+                      ansFiles: fs4.map(f4 => ({
+                        fileName: String(f4.name || 'Attachment'),
+                        open: () => this._openFile(String(f4.path), String(f4.name || 'Attachment')),
+                      })),
+                    });
+                    continue;
+                  }
+                  if (String(c4.type) === 'rows') {
+                    const rs4 = (Array.isArray(v4) ? v4 : [])
+                      .filter(r4 => r4 && Object.keys(r4).some(k4 => String(r4[k4] == null ? '' : r4[k4]).trim()));
+                    if (!rs4.length) continue;
+                    out4.push({
+                      ansLabel: lab4, ansHasFiles: false, ansFiles: [],
+                      ansText: rs4.length + (rs4.length === 1 ? ' row' : ' rows') + ' \u00b7 '
+                        + rs4.map(r4 => String(Object.values(r4).find(x4 => String(x4 == null ? '' : x4).trim()) || '')).join(', '),
+                    });
+                    continue;
+                  }
+                  const txt4 = (typeof v4 === 'object')
+                    ? String(v4.amount != null ? v4.amount : JSON.stringify(v4)).slice(0, 120)
+                    : String(v4);
+                  if (!txt4.trim()) continue;
+                  out4.push({ ansLabel: lab4, ansText: txt4, ansHasFiles: false, ansFiles: [] });
+                }
+                return {
+                  ansRows: out4,
+                  hasAns: out4.length > 0,
+                  ansOpen: this.state.wdOpenStep === n2.id,
+                  ansToggleLabel: this.state.wdOpenStep === n2.id ? 'Hide' : 'View',
+                  toggleAns: () => this.setState({ wdOpenStep: this.state.wdOpenStep === n2.id ? null : n2.id }),
+                };
+              })(),
               // Time left on this step's own clock, which is not the case's.
               ...(() => {
                 if (!wt2 || !wt2.slaHours || !cur2) return { slaText: '', slaColor: '#8C8899' };
@@ -43246,6 +43332,9 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           .filter(s => ['decision', 'split', 'parallel_split', 'join', 'parallel_join', 'start', 'trigger', 'end'].indexOf(s.ntype) < 0)
           .map((s, i, a) => ({
             ...s, notLast: i < a.length - 1,
+            // Only a row with something behind it offers to open: a pointer over a row that does
+            // nothing is a promise the row cannot keep.
+            ansCursor: s.hasAns ? 'pointer' : 'default',
             // Who and when on one line. Both were already here; they cost a second row, an avatar
             // and a bullet to say what fits in six words. A step nobody has reached has neither.
             meta: s.tlFuture ? '' : (s.who && s.who !== '\u2014' ? s.who + ' \u00b7 ' : '') + s.when,
