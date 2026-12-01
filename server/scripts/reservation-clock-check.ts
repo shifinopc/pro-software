@@ -40,7 +40,8 @@ const graph = {
     { id: "nw_check", type: "decision", label: "Has the CR come through?",
       config: { branches: [{ var: "crNumber", op: "truthy", key: "done" }] } },
     { id: "nw_act", type: "task", label: "Reservation expires in a week",
-      config: { assigneeRole: "admin", slaHours: 24, captures: [{ var: "nwSeenOn", label: "Checked on", type: "date", required: false }] } },
+      // No fields — the two buttons are the whole answer.
+      config: { assigneeRole: "admin", slaHours: 24 } },
     { id: "nw_extend", type: "task", label: "Extend the reservation",
       config: { assigneeRole: "admin", slaHours: 48, captures: [
         { var: "extensionPaid", label: "Extension fee paid?", type: "select", options: "paid,unpaid", required: true },

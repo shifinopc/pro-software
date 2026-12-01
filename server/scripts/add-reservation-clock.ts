@@ -57,8 +57,9 @@ const nodes = [
     config: {
       assigneeRole: ROLE, slaHours: 24, ownScreen: true,
       whatToDo: "Extend the reservation, or proceed with the CR request now.",
-      instructions: "The reserved name lapses in seven days and the CR has not been requested yet. Extend the reservation, or proceed with the CR request — proceeding retires this reminder, so only choose it if the application is going in now.",
-      captures: [{ var: "nwSeenOn", type: "date", label: "Checked on", required: false }],
+      instructions: "The reserved name is about to lapse and the CR has not been requested yet. Extend the reservation, or proceed with the CR request — proceeding retires this reminder, so only choose it if the application is going in now.",
+      // NO FIELDS. This step asks one question and the two buttons ARE the answer; a "checked on"
+      // date would be the officer typing out the timestamp the task already carries.
     },
   },
   {

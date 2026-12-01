@@ -373,8 +373,9 @@ const nodes: N[] = [
     { var: "crNumber", op: "truthy", key: "done" },
   ]),
   task("nw_act", "Trade name reservation expires in a week", "setup_exec", 24,
-    "The reserved name lapses in seven days and the CR has no number yet. Extend the reservation, or proceed with the CR request now — proceeding retires this reminder, so only choose it if the application is going in today.",
-    [date("nwSeenOn", "Checked on")]),
+    "The reserved name is about to lapse and the CR has no number yet. Extend the reservation, or proceed with the CR request now — proceeding retires this reminder, so only choose it if the application is going in today.",
+    // No fields: the two buttons are the answer, and the task already records who closed it and when.
+    []),
   task("nw_extend", "Extend the trade name reservation", "setup_exec", 48,
     "Pay the extension and record the NEW expiry date — the reminder re-arms against whatever you enter here, so a wrong date is a reminder at the wrong time.",
     [
