@@ -306,6 +306,9 @@ export const TOOLS: string[] = [
   // Moves a case that started before the split onto its own shape's flow, when that flow still
   // has every step the case has touched. --apply to write.
   "move-runs-to-shape",
+  // Clears a carry from a question the flow does not contain — what pruning each shape into its
+  // own template made visible. --apply to write.
+  "tidy-dead-carries",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",
