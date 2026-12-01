@@ -347,6 +347,9 @@ export const TOOLS: string[] = [
   // Renames a payment terms set; the composer finds sets by moment, never by title.
   // --apply to write.
   "rename-terms-set",
+  // Shape 13 records the reservation and the client's MISA licence rather than running either.
+  // --apply to write.
+  "ent-tradename-misa",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
