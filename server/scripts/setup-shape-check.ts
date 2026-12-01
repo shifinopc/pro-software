@@ -91,17 +91,26 @@ const shapes = (() => {
 {
   const start = html.indexOf("SETUP SHAPE");
   assert.ok(start > 0, "the SETUP SHAPE control is gone from the composer");
-  const block = html.slice(start, html.indexOf("{{ qcShapeDesc }}") + 200);
-  const used = [...new Set([...block.matchAll(/\{\{\s*(qcShape[A-Za-z0-9_]*)\s*\}\}/g)].map(m => m[1]))];
-  assert.ok(used.length >= 5, `only ${used.length} composer keys read by the control — the markup looks truncated`);
+  const block = html.slice(start, html.indexOf("</sc-for>", start) + 10);
+  const used = [...new Set([...block.matchAll(/\{\{\s*(qcShape[A-Za-z0-9_]*|sh\.[A-Za-z0-9_]+)\s*\}\}/g)].map(m => m[1]))];
+  assert.ok(used.length >= 5, `only ${used.length} keys read by the control — the markup looks truncated`);
+  const rowApi = html.slice(html.indexOf("qcShapeRows:"), html.indexOf("qcShapeRows:") + 900);
   for (const key of used) {
-    assert.ok(new RegExp(`\\b${key}\\s*:`).test(html),
-      `the control reads {{ ${key} }} and the composer never sets it — the control would render blank`);
+    const bare = key.startsWith("sh.") ? key.slice(3) : key;
+    const where = key.startsWith("sh.") ? rowApi : html;
+    assert.ok(new RegExp(String.raw`\b` + bare + String.raw`\s*:`).test(where),
+      `the control reads {{ ${key} }} and nothing sets it — the control would render blank`);
   }
-  // It must NOT be behind a condition again: that is the bug this round fixed.
+
+  // NOT gated: hiding it is the bug this round fixed, and it must not come back.
   assert.ok(!/qcShapeShow/.test(html),
     "the control is gated again — it disappears on the quotations that most need it");
-  // "Not a company setup" has to be reachable, or a quotation picked by mistake can never be unpicked.
+  // NOT a dropdown: a menu costs a whole render pass before anything has been chosen, and this
+  // runtime measures a pass at 109-166ms.
+  assert.ok(!/qcShapeToggle|qcShapeOpen\b/.test(html),
+    "the control is a dropdown again — opening it spends a render pass to show four fixed options");
+  assert.ok(/if \(!on9\) this\.setState\(\{ qcShape: k9 \}\)/.test(html),
+    "re-picking the option already chosen spends a render pass to change nothing");
   assert.ok(/none9 = \['', 'Not a company setup'/.test(html),
     "there is no way back to 'not a setup' once a shape has been chosen");
   assert.ok(/\[none9\]\.concat\(QC_SHAPES9\)/.test(html), "the blank option is not in the list");
