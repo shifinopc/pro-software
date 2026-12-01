@@ -52781,6 +52781,36 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       const _qcTermsClean = (Array.isArray(st.qcTerms) ? st.qcTerms : [])
         .filter(t5 => String(t5[0]).trim() || (parseFloat(t5[1]) || 0))
         .map(t5 => ({ label: String(t5[0]).trim(), pct: parseFloat(t5[1]) || 0, basis: _qcBasisOf(t5[2]) }));
+      /**
+       * A PRICED FEE THAT NO STAGE NAMES CAN NEVER BE BILLED.
+       *
+       * The stage panel checks that each basis IT CAN SEE adds up to 100%, which is a check about
+       * the stages and says nothing about the fees. So a quotation carrying a professional fee, a
+       * government fee and a SAR 1,000 foreign company fee, with stages naming only the first two,
+       * passed every check and went green.
+       *
+       * It was sent, accepted and invoiced in three stages, all three paid — and the thousand sat
+       * there with no instruction anywhere to raise an invoice for it. Nothing in the system was
+       * wrong afterwards; the quotation simply never said when that money was due.
+       *
+       * A stage on "the total" covers everything, so it answers for every kind at once. And a
+       * quotation with no stages at all is billed in one go, which is a decision, not an omission.
+       */
+      if (_qcTermsClean.length && !_qcTermsClean.some(t5 => t5.basis === 'total')) {
+        const named9 = new Set(_qcTermsClean.map(t5 => t5.basis));
+        const priced9 = new Map();
+        for (const l5 of valid) {
+          if (_lineNetC9(l5) <= 0) continue;                       // a zero line is nothing to bill
+          const k9 = _qcKindOf(l5[3]);
+          priced9.set(k9, (priced9.get(k9) || 0) + _lineNetC9(l5));
+        }
+        const orphan9 = [...priced9.keys()].find(k9 => !named9.has(k9));
+        if (orphan9) {
+          return this.setState({ qcErr: _feeWord9(orphan9) + ' of ' + fmtCur(priced9.get(orphan9) / 100)
+            + ' — no payment stage says when this is due, so it could never be invoiced. Add a stage for it, '
+            + 'or make one of the stages a percentage of the total.' });
+        }
+      }
       // Prefer the id the dialog is holding. Matching by name is kept only as a fallback for a
       // dialog opened before this change, and — crucially — a miss no longer clears a link that
       // is already there: `qcClientId` carries it through an edit the name cannot survive.

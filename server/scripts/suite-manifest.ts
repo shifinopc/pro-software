@@ -312,6 +312,9 @@ export const TOOLS: string[] = [
   // One Premium Residency holder becomes a table of them, carrying any answer already given.
   // --apply to write.
   "pr-holders-table",
+  // Adds a payment stage to a quotation already sent — for the ones written before the guard.
+  // --apply to write.
+  "add-quotation-stage",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
