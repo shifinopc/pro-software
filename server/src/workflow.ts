@@ -2067,6 +2067,28 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
      * request. The earlier answer wins. Not refused: it is not the officer s mistake, and quietly
      * taking the new one is how a run ends up disagreeing with itself.
      */
+    /**
+     * …AND WHERE THERE WAS NOTHING TO CARRY, WHAT THEY TYPED IS THE ANSWER ITSELF.
+     *
+     * A case that was running before the earlier step learned to ask reaches this one with nothing
+     * to show, so the form asks instead of locking (an uneditable required box is a step nobody
+     * can finish). What they type then has to land on the REAL variable — `parentCompanyName`, the
+     * one every other step and every print reads — and not only on the local copy this step shows
+     * it through. Otherwise the parent company has a name on one screen and none anywhere else.
+     *
+     * Only when the source is empty: this never overwrites an answer an earlier step gave, which
+     * is the rule the block below enforces from the other direction.
+     */
+    const writeThrough: Record<string, any> = {};
+    for (const cap of caps0) {
+      if (!cap?.var || !cap.readOnly || !cap.fromVar) continue;
+      const held0 = (inst?.variables as any)?.[String(cap.fromVar)];
+      const given = supplied[String(cap.var)];
+      if ((held0 === undefined || held0 === null || String(held0).trim() === "")
+          && given !== undefined && given !== null && String(given).trim() !== "") {
+        writeThrough[String(cap.fromVar)] = given;
+      }
+    }
     for (const cap of caps0) {
       if (!cap?.var || !cap.readOnly || !cap.fromVar) continue;
       const held = (inst?.variables as any)?.[String(cap.fromVar)];
@@ -2107,6 +2129,9 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
       if (name in supplied) continue;
       const money = parseMoney(supplied[String(cap.var)]);
       if (money) supplied[name] = money.paid === false ? "unpaid" : "paid";
+    }
+    for (const [k, v] of Object.entries(writeThrough)) {
+      if (!(k in supplied)) supplied[k] = v;
     }
     opts = { ...opts, variables: supplied } as any;
     if (foreign.length) {
