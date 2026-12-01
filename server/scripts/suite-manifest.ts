@@ -300,6 +300,9 @@ export const TOOLS: string[] = [
   "split-setup-shapes",
   // Takes one field off ONE flow — safe only because the shapes have their own templates now.
   "add-step-field",
+  // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
+  // A database already in that state reports nothing. --apply to write.
+  "reconcile-setup-flows",
   "drop-step-field",
   // Takes a whole step out of ONE flow and rewires what led to it. Refuses while somebody is
   // standing on it. --apply to write.
