@@ -32,15 +32,21 @@ const delivery = readFileSync(join(import.meta.dirname, "..", "src", "delivery.t
 
 // ── and the templates exist, one per shape, each its own ───────────────────────────────────────
 /**
- * Read from the composer rather than written out here. The catalogue grows — six became eleven
- * when the Premium Residency shapes arrived — and a list in a check is a list somebody forgets,
- * which turns "every shape has a flow" into "the six I thought of have a flow".
+ * Read from the SERVER's accept-list, not written out here and not read from the console.
+ *
+ * The catalogue grows — six became eleven when the Premium Residency shapes arrived — and a list
+ * in a check is a list somebody forgets, which turns "every shape has a flow" into "the six I
+ * thought of have a flow".
+ *
+ * The console would be the other candidate, and was: it is not in the API container, so this
+ * check could only ever run where the repository is — which is not where it matters. The server's
+ * list travels with the server, and setup-shape-check already asserts the two agree.
  */
 const SHAPES = (() => {
-  const html = readFileSync(join(import.meta.dirname, "..", "..", "index.html"), "utf8");
-  const m = html.match(/const QC_SHAPES9 = (\[[\s\S]*?\]);/);
-  assert.ok(m, "QC_SHAPES9 is gone from the quotation composer");
-  return (new Function(`return ${m![1]}`)() as [string, string, string][]).map(x => x[0]);
+  const src = readFileSync(join(import.meta.dirname, "..", "src", "delivery.ts"), "utf8");
+  const m = src.match(/const SHAPES = \[([\s\S]*?)\];/);
+  assert.ok(m, "the server's accept-list is gone");
+  return [...m![1].matchAll(/"([a-z_]+)"/g)].map(x => x[1]);
 })();
 async function main() {
   const tagged = await prisma.workflowTemplate.findMany({
