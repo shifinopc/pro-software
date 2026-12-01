@@ -837,6 +837,16 @@
      here yet", so the control shows what is attached and offers to change it. Three dialogs had
      drawn this by hand, identically but for a stray flex-shrink, which is three places for it to
      drift. */
+  /* ATTACH, IN A TABLE CELL. The same question as the box, asked where there is no room for one:
+     a column in a table of partners, each with a passport. It borrows the slot button's shape so
+     it reads as the same control, and shrinks to fit the cell. */
+  .fcell-btn{display:inline-flex;align-items:center;gap:5px;background:#fff;color:#5B21B6;border:1px solid #D9C6F5;font-size:10px;font-weight:700;padding:5px 10px;border-radius:99px;cursor:pointer;white-space:nowrap;}
+  .fcell-btn:hover{background:#F5EEFF;border-color:#7C00FF;}
+  /* TAKING A ROW OR A DOCUMENT BACK OUT. A bare red x the size of the text reads as a typo and is
+     a 10px target; this is a quiet round button that only turns red under the pointer, so a list
+     of eight partners is not a column of warnings. */
+  .rowx{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex-shrink:0;border-radius:99px;border:1px solid transparent;background:transparent;color:#A9A6B4;font-size:14px;line-height:1;cursor:pointer;transition:background .12s,color .12s,border-color .12s;}
+  .rowx:hover{background:#FEECEC;border-color:#FBD5D5;color:#C0353A;}
   .fslot-btn{background:#fff;color:#5B21B6;border:1px solid #D9C6F5;font-size:11px;font-weight:600;padding:6px 12px;border-radius:99px;cursor:pointer;white-space:nowrap;flex-shrink:0;}
   .fslot-btn:hover{background:#F5EEFF;}
   .fdrop{display:flex;align-items:center;gap:11px;width:100%;box-sizing:border-box;border:1.5px dashed #DDD9E6;border-radius:11px;background:#FCFBFE;padding:11px 13px;cursor:pointer;transition:border-color .12s,background .12s;}
@@ -12312,7 +12322,7 @@
                       </div>
                       <div style="font-size:9px; color:#A9A6B4; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ d.meta }}</div>
                     </div>
-                    <span onClick="{{ d.remove }}" title="Remove" style="font-size:10px; font-weight:700; color:#C0353A; cursor:pointer; flex-shrink:0;">&times;</span>
+                    <span class="rowx" onClick="{{ d.remove }}" title="Remove">&times;</span>
                   </div>
                 </sc-for>
               </div>
@@ -13841,7 +13851,7 @@
                       </div>
                       <div style="font-size:9px; color:#A9A6B4; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ d.meta }}</div>
                     </div>
-                    <span onClick="{{ d.remove }}" title="Remove" style="font-size:10px; font-weight:700; color:#C0353A; cursor:pointer; flex-shrink:0;">&times;</span>
+                    <span class="rowx" onClick="{{ d.remove }}" title="Remove">&times;</span>
                   </div>
                 </sc-for>
               </div>
@@ -17656,16 +17666,17 @@
                               <div style="min-width:0; display:flex; align-items:center;">
                                 <sc-if value="{{ cl.hasFile }}" hint-placeholder-val="{{ false }}">
                                   <a href="{{ cl.fileHref }}" target="_blank" rel="noopener" style="font-size:10px; font-weight:700; color:#0E9355; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-right:5px;">{{ cl.fileName }}</a>
-                                  <span onClick="{{ cl.clearFile }}" title="Remove this document" style="font-size:12px; color:#C0353A; cursor:pointer; flex-shrink:0; margin-right:5px;">&times;</span>
+                                  <span class="rowx" onClick="{{ cl.clearFile }}" title="Remove this document" style="margin-right:5px;">&times;</span>
                                 </sc-if>
-                                <label title="{{ cl.attachTitle }}" style="font-size:10px; font-weight:700; color:#4B4757; background:#fff; border:1px solid #DDD9E6; border-radius:8px; padding:5px 9px; cursor:pointer; white-space:nowrap; flex-shrink:0;" style-hover="border-color:#7C00FF; color:#7C00FF;">
+                                <label class="fcell-btn" title="{{ cl.attachTitle }}">
+                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#7C00FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"></path></svg>
                                   {{ cl.attachLabel }}
                                   <input type="file" accept=".png,.jpg,.jpeg,.svg,.webp,.pdf" onChange="{{ cl.pickFile }}" style="display:none;">
                                 </label>
                               </div>
                             </sc-if>
                           </sc-for>
-                          <span onClick="{{ r.remove }}" title="Remove this row" style="font-size:14px; color:#C0353A; cursor:pointer; text-align:center;">&times;</span>
+                          <span class="rowx" onClick="{{ r.remove }}" title="Remove this row">&times;</span>
                         </div>
                       </sc-for>
                       <sc-if value="{{ c.rowsEmpty }}" hint-placeholder-val="{{ true }}">
@@ -17702,7 +17713,7 @@
                           <sc-if value="{{ fl.noNote }}" hint-placeholder-val="{{ false }}">
                             <span style="flex:1; min-width:0;"></span>
                           </sc-if>
-                          <span onClick="{{ fl.remove }}" title="Remove this document" style="font-size:14px; color:#C0353A; cursor:pointer; padding:0 4px; flex-shrink:0;">&times;</span>
+                          <span class="rowx" onClick="{{ fl.remove }}" title="Remove this document">&times;</span>
                         </div>
                       </sc-for>
                       <!-- The empty box IS the message: "Nothing attached yet." was a sentence

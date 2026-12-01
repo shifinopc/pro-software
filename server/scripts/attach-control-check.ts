@@ -33,7 +33,7 @@ const NOT_A_FIELD: Record<string, string> = {
   eiPick: "toolbar action — imports employees from a sheet",
   pkUpload: "settings — installs a country pack",
   wdSheetIn: "step action — imports the filled sheet back",
-  "cl.pickFile": "a cell inside a table of rows, too narrow for a box",
+  "cl.pickFile": "a cell inside a table of rows — uses .fcell-btn, the box's question in a pill",
   setUdFile: "already the box",
   wzSetFile: "already the box",
   sdPick: "already the box, in its own large form",
@@ -41,6 +41,10 @@ const NOT_A_FIELD: Record<string, string> = {
   "ag.exportPick": "agent action — hands an export to a run, not a form field",
   "p.pick": "a 28px tile in a grid of brand images",
 };
+
+// Read with the comments stripped throughout: this file explains itself in the markup, and a note
+// ABOUT a removed sentence is not the sentence.
+const rendered = html.replace(/<!--[\s\S]*?-->/g, "");
 
 // Every file input in the console, by the handler it calls.
 const inputs = [...html.matchAll(/<input[^>]*type="file"[^>]*>/g)].map(m => m[0]);
@@ -57,7 +61,7 @@ for (const tag of inputs) {
   const between = html.slice(labelAt, at);
   // Two patterns, both written down once: the BOX for "add documents", the SLOT for "is this one
   // file here yet". A third hand-drawn look is what this exists to stop.
-  if (!/class="fdrop"/.test(between) && !/class="fslot-btn"/.test(between)) unexplained.push(handler);
+  if (!/class="fdrop"/.test(between) && !/class="fslot-btn"/.test(between) && !/class="fcell-btn"/.test(between)) unexplained.push(handler);
 }
 
 assert.deepEqual(unexplained, [],
@@ -71,10 +75,29 @@ assert.ok(/\.fslot-btn\{/.test(html) && /\.fslot-btn:hover\{/.test(html),
   ".fslot-btn is gone — the single-file dialogs would go back to three hand-drawn copies");
 assert.ok((html.match(/class="fslot-btn"/g) ?? []).length >= 3,
   "a single-file dialog stopped using the shared button");
+assert.ok(/\.fcell-btn\{/.test(html) && /class="fcell-btn"/.test(html),
+  ".fcell-btn is gone — the passport column in a table of partners would go back to a plain grey pill");
 
-// The narration is gone and has not come back. Read with the comments stripped: this file
-// explains itself in the markup, and a note ABOUT the removed sentence is not the sentence.
-const rendered = html.replace(/<!--[\s\S]*?-->/g, "");
+/**
+ * TAKING SOMETHING BACK OUT LOOKS THE SAME TOO.
+ *
+ * A bare red x the size of the text reads as a typo and is a 10px target, and a list of eight
+ * partners became a column of warnings. `.rowx` is a quiet round button that only turns red under
+ * the pointer. Checked the same way as the attach controls: every x that removes a row or a
+ * document uses it.
+ */
+{
+  const bare = [...rendered.matchAll(/<span([^>]*)>&times;<\/span>/g)]
+    .map(m => m[1])
+    .filter(attrs => /onClick/.test(attrs) && !/class="rowx"/.test(attrs));
+  assert.deepEqual(bare, [],
+    `${bare.length} remove button(s) are drawn by hand instead of using .rowx`);
+  assert.ok(/\.rowx:hover\{/.test(html), ".rowx no longer reacts to the pointer");
+  assert.ok((html.match(/class="rowx"/g) ?? []).length >= 5,
+    "a remove button stopped using the shared style");
+}
+
+// The narration is gone and has not come back.
 assert.ok(!/Nothing attached yet/.test(rendered),
   "\"Nothing attached yet.\" is back — the empty box is the message, and a sentence beside it is a note about the form");
 
