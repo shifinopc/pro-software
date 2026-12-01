@@ -300,6 +300,9 @@ export const TOOLS: string[] = [
   "split-setup-shapes",
   // Takes one field off ONE flow — safe only because the shapes have their own templates now.
   "add-step-field",
+  // Turns one setting on one field of one flow — the small change that is neither adding nor
+  // removing. Only settings the engine, the form or the sheet actually read. --apply to write.
+  "set-field-flag",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
