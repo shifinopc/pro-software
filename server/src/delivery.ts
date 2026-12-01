@@ -12,6 +12,7 @@
 //     classify than silently drop something the client is paying for.
 //   · a broken workflow template costs that ONE line its run, not the whole delivery.
 import { prisma } from "./db.js";
+import { AUTO_START_WORKFLOWS, announceInsteadOfStarting } from "./autostart.js";
 import { startInstance, describeTemplate, resolveStaffByName } from "./workflow.js";
 import { nextNumber } from "./sequence.js";
 import { logActivity, logNotification } from "./auth.js";
@@ -244,7 +245,16 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
       });
 
       let runId: string | null = null;
-      if (svc?.workflowId) {
+      // Accepting the quotation raises the TASK above — the officer has work and knows what it is.
+      // The case itself is opened by a person, from the Workflows screen, because the firm's rule
+      // is that nothing starts a run but somebody deciding to.
+      if (svc?.workflowId && !AUTO_START_WORKFLOWS) {
+        await announceInsteadOfStarting(`case-due:quotation:${q.id}:${svc.id}`, {
+          type: "task",
+          title: `Ready to start: ${svc.name} — ${q.clientName ?? "Client"}`,
+          message: `Quotation ${q.number ?? ""} accepted · start the workflow when you are ready`.trim(),
+        });
+      } else if (svc?.workflowId) {
         try {
           const run = await startInstance(svc.workflowId, {
             title: `${svc.name}${where} — ${q.clientName ?? "Client"}`,
@@ -491,7 +501,16 @@ export async function acceptServiceRequest(
   // email never promises a process that failed to launch.
   let stepCount = 0;
   let firstStep: string | null = null;
-  if (svc?.workflowId) {
+  // Same rule as the quotation above. `stepCount`/`firstStep` stay zero, and the acceptance email
+  // already only describes a process when a run actually started — so the client is told the
+  // request is accepted and nothing is promised that has not begun.
+  if (svc?.workflowId && !AUTO_START_WORKFLOWS) {
+    await announceInsteadOfStarting(`case-due:request:${rq.id}`, {
+      type: "task",
+      title: `Ready to start: ${title}`,
+      message: `Request ${rq.number ?? ""} accepted · start the workflow when you are ready`.trim(),
+    });
+  } else if (svc?.workflowId) {
     try {
       const run = await startInstance(svc.workflowId, {
         title,

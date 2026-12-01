@@ -25,6 +25,9 @@ export const EXPECTED: string[] = [
   // The engine, the validator and the builder each declare the node types; this is what stops
   // them drifting again — see the check itself for the day they did.
   "node-types-check.ts",
+  // Nothing opens a case by itself. Mostly a grep of the source, on purpose — the rule fails by
+  // somebody adding a sixth place that starts a run, not by the five changing their minds.
+  "autostart-rule-check.ts",
   // A wait that ends on a date the run holds, and re-arms when that date is rewritten. Every way it
   // breaks is silent — see the check.
   "reservation-clock-check.ts",

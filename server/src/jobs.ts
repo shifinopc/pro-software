@@ -12,6 +12,7 @@
 import { crLabel } from "./establishments.js";
 import { reminderNote } from "./agent-collections.js";
 import { prisma } from "./db.js";
+import { AUTO_START_WORKFLOWS, announceInsteadOfStarting } from "./autostart.js";
 import { homeCurrency } from "./orgsettings.js";
 import { jobRules } from "./jobrules.js";
 import { logActivity, logNotification } from "./auth.js";
@@ -82,7 +83,7 @@ const raisePriority = (current: string, target: string) =>
 // Strictly OPT-IN: a docType with no bound active template is never auto-renewed. That's deliberate —
 // implicit triggering would mass-file renewals across every document the moment this shipped.
 // ─────────────────────────────────────────────────────────────
-export type RenewalResult = { considered: number; started: number; released: number; skipped: number; skippedExiting: number; held: number; details: string[] };
+export type RenewalResult = { considered: number; started: number; notified: number; released: number; skipped: number; skippedExiting: number; held: number; details: string[] };
 
 /**
  * Renewal prerequisites for one document, from its type's `prereqs` rules.
@@ -252,7 +253,7 @@ export async function unmetPrereqs(dt: any, d: any): Promise<{ need: string; mon
  * Nobody wants eight months of imaginary filings on their first morning, and the periods that
  * mattered were filed by whatever the firm used before this.
  */
-export type PeriodicResult = { considered: number; started: number; skipped: number; details: string[] };
+export type PeriodicResult = { considered: number; started: number; notified: number; skipped: number; details: string[] };
 
 /** "2026-09" for monthly, "2026-Q3" for quarterly — the label a human would use for the period. */
 function periodKey(d: Date, every: string): string {
@@ -262,7 +263,7 @@ function periodKey(d: Date, every: string): string {
 }
 
 export async function startPeriodicRuns(): Promise<PeriodicResult> {
-  const out: PeriodicResult = { considered: 0, started: 0, skipped: 0, details: [] };
+  const out: PeriodicResult = { considered: 0, started: 0, notified: 0, skipped: 0, details: [] };
   const templates = await prisma.workflowTemplate.findMany({ where: { active: true, retired: false, trigger: "recurring" } });
   if (!templates.length) return out;
 
@@ -335,6 +336,22 @@ export async function startPeriodicRuns(): Promise<PeriodicResult> {
       const already = await prisma.workflowInstance.findFirst({ where: { templateId: tpl.id, companyId, title } });
       if (already) { out.skipped++; continue; } // this period is already open or done
 
+      if (!AUTO_START_WORKFLOWS) {
+        // The period is due; opening it is an officer's act. Keyed on the period, so one line a
+        // month rather than one an hour.
+        const first = await announceInsteadOfStarting(`periodic-due:${tpl.id}:${companyId}:${key}`, {
+          type: "expiring",
+          title: `${svc.name} due — ${co.name}`,
+          message: `${key} · start "${tpl.name}" when you are ready`,
+        });
+        out.notified++;
+        if (first) {
+          out.details.push(`DUE ${svc.name} — ${co.name} (${key})`);
+          logActivity({ type: "task", message: `${svc.name} is due for ${key} — ${co.name} — not started` });
+        }
+        continue;
+      }
+
       try {
         await startInstance(tpl.id, {
           title, companyId, clientName: co.name,
@@ -365,7 +382,7 @@ const isPendingClaim = (v: string) => v.startsWith(PENDING);
 
 /** `onlyCompanyId` scopes a pass to one client — for tests that must not start renewals on real data. */
 export async function triggerRenewals(onlyCompanyId?: string): Promise<RenewalResult> {
-  const out: RenewalResult = { considered: 0, started: 0, released: 0, skipped: 0, skippedExiting: 0, held: 0, details: [] };
+  const out: RenewalResult = { considered: 0, started: 0, notified: 0, released: 0, skipped: 0, skippedExiting: 0, held: 0, details: [] };
 
   // Re-arm documents whose renewal is over (finished, cancelled, or the run was deleted). Without this
   // a stuck pointer would block that document from ever auto-renewing again.
@@ -475,8 +492,34 @@ export async function triggerRenewals(onlyCompanyId?: string): Promise<RenewalRe
         await notifyOnce(`renewal-held:${d.id}:${unmet.map(u => u.need).join(",")}`, {
           type: "alert",
           title: `Renewal held: ${docType} — ${d.person}`,
-          message: `Waiting on ${unmet.map(u => `${u.need} (${u.why})`).join(", ")} — starts automatically once met`,
+          message: `Waiting on ${unmet.map(u => `${u.need} (${u.why})`).join(", ")} — it can be started once met`,
         });
+        continue;
+      }
+
+      /**
+       * THE SYSTEM NOTICES; A PERSON OPENS THE CASE.
+       *
+       * Everything above this line still runs — the lead time, the companions, the leaver guard,
+       * the prerequisites — because the detection was never the problem. Only the last act changes.
+       *
+       * The document is deliberately NOT claimed. A claim means "somebody is renewing this", and
+       * nobody is: leaving `renewalRunId` null keeps it visible as outstanding in Compliance, which
+       * is the truth until an officer starts the case.
+       */
+      if (!AUTO_START_WORKFLOWS) {
+        // Keyed on the expiry date as well as the document, so next year's expiry is announced
+        // again while today's is announced once however many times the tick runs.
+        const first = await announceInsteadOfStarting(`renewal-due:${d.id}:${d.expiryDate}`, {
+          type: daysLeft < 0 ? "overdue" : "expiring",
+          title: `Renewal due: ${docType} — ${d.person}`,
+          message: `${daysLeft < 0 ? `Expired ${Math.abs(daysLeft)}d ago` : `Expires in ${daysLeft}d`} · start "${tpl.name}" when you are ready`,
+        });
+        out.notified++;
+        if (first) {
+          out.details.push(`DUE ${docType} — ${d.person} (${daysLeft}d)`);
+          logActivity({ type: "task", message: `Renewal due: ${docType} — ${d.person} — nobody has started ${tpl.name} yet` });
+        }
         continue;
       }
 
@@ -986,7 +1029,16 @@ export async function resumeParkedTasks(): Promise<ResumeResult> {
     logNotification({ type: "task", title: `Task resumed: ${t.title}`, message: `Prerequisite met — ${bb.reason ?? "ready to proceed"}` });
     logActivity({ type: "task", message: `Parked task resumed automatically: ${t.title}` });
 
-    if (bb.autoResume && bb.resumeWorkflowId) {
+    if (bb.autoResume && bb.resumeWorkflowId && !AUTO_START_WORKFLOWS) {
+      // The prerequisite is met and the task is unparked above; the follow-on case waits for a
+      // person, like every other case.
+      await announceInsteadOfStarting(`case-due:task:${t.id}`, {
+        type: "task",
+        title: `Ready to start: ${t.title}`,
+        message: `${bb.reason ?? "The prerequisite is met"} — the follow-on workflow has not been started`,
+      });
+      out.details.push(`→ follow-on workflow is ready for ${t.title}, waiting for somebody to start it`);
+    } else if (bb.autoResume && bb.resumeWorkflowId) {
       try {
         const run = await startInstance(String(bb.resumeWorkflowId), {
           title: t.title, companyId: t.companyId ?? null, clientName: t.clientName ?? null,

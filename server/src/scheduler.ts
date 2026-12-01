@@ -183,10 +183,13 @@ async function tickOnce(source: "boot" | "timer" | "manual" = "timer") {
   // The calendar trigger sits beside the expiry trigger: both open runs nobody asked for by hand,
   // and both must be visible in the tick result or they are running invisibly.
   const periodic = await safely("periodic", startPeriodicRuns);
-  if ("started" in periodic && periodic.started) {
+  // `notified` counts as an outcome: with automatic starting off (see autostart.ts) `started` is
+  // always nought, and a tick that announced six due periods must not read as a tick that did
+  // nothing at all.
+  if ("started" in periodic && (periodic.started || periodic.notified)) {
     await logAudit({
       action: "cron.periodic_opened",
-      target: `${periodic.started} period(s) opened`,
+      target: `${periodic.started} period(s) opened${periodic.notified ? `, ${periodic.notified} announced as due` : ""}`,
       detail: [`source=${source}`, periodic.details.join("; ")].filter(Boolean).join(" · ").slice(0, 900),
     });
   }
@@ -194,10 +197,10 @@ async function tickOnce(source: "boot" | "timer" | "manual" = "timer") {
   const renewals = await safely("renewals", triggerRenewals);
   // `held` counts too: a tick that started nothing because every candidate was waiting on a
   // prerequisite is a real outcome, and logging nothing would read as "the trigger did not run".
-  if ("started" in renewals && (renewals.started || renewals.released || renewals.held)) {
+  if ("started" in renewals && (renewals.started || renewals.notified || renewals.released || renewals.held)) {
     await logAudit({
       action: "cron.renewals_triggered",
-      target: `${renewals.started} started, ${renewals.released} released${renewals.held ? `, ${renewals.held} held on prerequisites` : ""}`,
+      target: `${renewals.started} started${renewals.notified ? `, ${renewals.notified} announced as due` : ""}, ${renewals.released} released${renewals.held ? `, ${renewals.held} held on prerequisites` : ""}`,
       detail: [`source=${source}`, renewals.details.join("; ")].filter(Boolean).join(" · ").slice(0, 900),
     });
   }
