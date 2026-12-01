@@ -12675,7 +12675,7 @@
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#A9A6B4" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
                 </div>
                 <sc-if value="{{ qcShapeOpen }}" hint-placeholder-val="{{ false }}">
-                  <div data-dd class="qc-dd" style="min-width:330px; max-height:168px; top:{{ qcShapeTop }}; bottom:{{ qcShapeBottom }};">
+                  <div data-dd class="qc-dd" style="min-width:330px; max-height:252px; top:{{ qcShapeTop }}; bottom:{{ qcShapeBottom }};">
                     <sc-for list="{{ qcShapeOpts }}" as="sh" hint-placeholder-count="4">
                       <!-- ONE LINE EACH, and the meaning on hover and under the pill.
                            Seven two-line rows are ~310px of panel against the 190px cap, and the
@@ -53212,8 +53212,9 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
               const box9 = el9 && el9.closest('[data-hidescroll]');
               if (el9 && box9) {
                 const r9 = el9.getBoundingClientRect(), b9 = box9.getBoundingClientRect();
-                // The panel's own cap, plus the 5px it sits below the pill.
-                const want9 = 173;
+                // What the panel actually needs: every option at once, plus the 5px gap. Asking
+                // for less is how it ends up half inside the dialog and half in the clipped strip.
+                const want9 = 257;
                 up9 = (b9.bottom - r9.bottom) < want9 && (r9.top - b9.top) > (b9.bottom - r9.bottom);
               }
             } catch (e9) { up9 = false; }

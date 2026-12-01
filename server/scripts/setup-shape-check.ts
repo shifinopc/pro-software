@@ -166,8 +166,19 @@ const shapes = (() => {
   assert.ok(/qcShapeTop: this\.state\.qcShapeUp \? 'auto'/.test(html)
     && /qcShapeBottom: this\.state\.qcShapeUp \? 'calc\(100% \+ 5px\)'/.test(html),
     "the panel can no longer open upward, so it clips again whenever the dialog is scrolled down");
-  assert.ok(/max-height:168px/.test(html),
-    "the panel's cap is gone — an uncapped list of six shapes does not fit under the field");
+  // Tall enough for every option at once: a panel that scrolls is the one that loses its last
+  // rows into the dialog's clipped strip, where scrolling cannot reach them.
+  {
+    const m = html.match(/qc-dd" style="min-width:\d+px; max-height:(\d+)px/);
+    assert.ok(m, "the panel's height is no longer set on the control");
+    const cap = Number(m![1]);
+    const need = (shapes.length + 1) * 31 + 10;   // one row each, plus "Not a company setup", plus padding
+    assert.ok(cap >= need,
+      `the panel caps at ${cap}px and its ${shapes.length + 1} options need about ${need}px — it would scroll, and a scrolling panel is what gets clipped`);
+    const w = html.match(/const want9 = (\d+);/);
+    assert.ok(w && Number(w![1]) >= cap,
+      "the room the panel asks for before opening downward is less than its own height, so it can still open into a space it does not fit");
+  }
 
   // Saved, and still there when the quotation is reopened.
   assert.ok(/setupShape: this\.state\.qcShape \|\| null/.test(html), "the chosen shape is never sent to the server");
