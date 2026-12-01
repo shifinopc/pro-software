@@ -317,6 +317,9 @@ export const TOOLS: string[] = [
   "add-quotation-stage",
   // Shape 12 — a setup held by a GCC national. --apply to write.
   "add-gcc-shape",
+  // Asks for the managers before the trade name is reserved, copying the CR step's own table.
+  // --apply to write.
+  "add-manager-step",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
