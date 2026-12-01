@@ -12,7 +12,7 @@
 import { crLabel } from "./establishments.js";
 import { reminderNote } from "./agent-collections.js";
 import { prisma } from "./db.js";
-import { AUTO_START_WORKFLOWS, announceInsteadOfStarting } from "./autostart.js";
+import { START_RUNS_UNATTENDED, announceInsteadOfStarting } from "./autostart.js";
 import { homeCurrency } from "./orgsettings.js";
 import { jobRules } from "./jobrules.js";
 import { logActivity, logNotification } from "./auth.js";
@@ -336,7 +336,7 @@ export async function startPeriodicRuns(): Promise<PeriodicResult> {
       const already = await prisma.workflowInstance.findFirst({ where: { templateId: tpl.id, companyId, title } });
       if (already) { out.skipped++; continue; } // this period is already open or done
 
-      if (!AUTO_START_WORKFLOWS) {
+      if (!START_RUNS_UNATTENDED) {
         // The period is due; opening it is an officer's act. Keyed on the period, so one line a
         // month rather than one an hour.
         const first = await announceInsteadOfStarting(`periodic-due:${tpl.id}:${companyId}:${key}`, {
@@ -498,7 +498,7 @@ export async function triggerRenewals(onlyCompanyId?: string): Promise<RenewalRe
       }
 
       /**
-       * THE SYSTEM NOTICES; A PERSON OPENS THE CASE.
+       * THE CLOCK NOTICES; A PERSON OPENS THE CASE.
        *
        * Everything above this line still runs — the lead time, the companions, the leaver guard,
        * the prerequisites — because the detection was never the problem. Only the last act changes.
@@ -507,7 +507,7 @@ export async function triggerRenewals(onlyCompanyId?: string): Promise<RenewalRe
        * nobody is: leaving `renewalRunId` null keeps it visible as outstanding in Compliance, which
        * is the truth until an officer starts the case.
        */
-      if (!AUTO_START_WORKFLOWS) {
+      if (!START_RUNS_UNATTENDED) {
         // Keyed on the expiry date as well as the document, so next year's expiry is announced
         // again while today's is announced once however many times the tick runs.
         const first = await announceInsteadOfStarting(`renewal-due:${d.id}:${d.expiryDate}`, {
@@ -1029,7 +1029,7 @@ export async function resumeParkedTasks(): Promise<ResumeResult> {
     logNotification({ type: "task", title: `Task resumed: ${t.title}`, message: `Prerequisite met — ${bb.reason ?? "ready to proceed"}` });
     logActivity({ type: "task", message: `Parked task resumed automatically: ${t.title}` });
 
-    if (bb.autoResume && bb.resumeWorkflowId && !AUTO_START_WORKFLOWS) {
+    if (bb.autoResume && bb.resumeWorkflowId && !START_RUNS_UNATTENDED) {
       // The prerequisite is met and the task is unparked above; the follow-on case waits for a
       // person, like every other case.
       await announceInsteadOfStarting(`case-due:task:${t.id}`, {

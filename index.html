@@ -12736,6 +12736,33 @@
                      Only on the lines that have a country at all, which is why it is a row of its
                      own that appears rather than a sixth control every line carries. It prints on
                      the client's copy and travels to the officer's task, so it is not a note. -->
+                <!-- THE SHAPE OF THE SETUP, on the line that sells it.
+
+                     Not a note and not a sixth control on every line: it decides which steps the
+                     Business Setup case runs, and it only exists on a setup line. Until now the
+                     server read the OTHER lines for the word "formation" to work it out, which is
+                     a guess on the one fact the case turns on. -->
+                <sc-if value="{{ l.needsShape }}" hint-placeholder-val="{{ false }}">
+                  <div data-dd style="display:flex; align-items:center; gap:8px; padding:0 0 2px 2px;">
+                    <span style="font-size:9px; font-weight:800; letter-spacing:.05em; color:#A9A6B4;">SETUP SHAPE</span>
+                    <span style="position:relative; display:inline-flex;">
+                      <span onClick="{{ l.sdToggle }}" title="{{ l.shapeHint }}" style="display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:600; color:{{ l.shapeFg }}; background:#FCFBFE; border:1px solid #DDD9E6; border-radius:99px; padding:5px 11px; cursor:pointer;" style-hover="border-color:#7C00FF;">
+                        {{ l.shapeLabel }}
+                        <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#A9A6B4" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
+                      </span>
+                      <sc-if value="{{ l.sdOpen }}" hint-placeholder-val="{{ false }}">
+                        <div data-dd class="qc-dd" style="min-width:250px;">
+                          <sc-for list="{{ l.shapeOpts }}" as="sh" hint-placeholder-count="3">
+                            <div onClick="{{ sh.pick }}" class="fm-opt" style="display:block; font-weight:{{ sh.weight }}; color:{{ sh.color }};">
+                              <span>{{ sh.label }}</span>
+                              <span style="display:block; font-weight:500; font-size:9.5px; color:#8C8899; margin-top:1px;">{{ sh.desc }}</span>
+                            </div>
+                          </sc-for>
+                        </div>
+                      </sc-if>
+                    </span>
+                  </div>
+                </sc-if>
                 <sc-if value="{{ l.needsCountry }}" hint-placeholder-val="{{ false }}">
                   <div data-dd style="display:flex; align-items:center; gap:8px; padding:0 0 2px 2px;">
                     <span style="font-size:9px; font-weight:800; letter-spacing:.05em; color:#A9A6B4;">COUNTRY</span>
@@ -52227,6 +52254,24 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
     // Acquiring or forming a company happens somewhere, and which somewhere decides the paperwork,
     // the cost and who does it. Asked on the line, because one quotation can carry two of them.
     const _qcNeedsCountry9 = (nm) => /acquisit|acquir|formation|incorporat/i.test(String(nm || ''));
+    /**
+     * THE SHAPE OF A COMPANY SETUP, chosen on the line that sells it.
+     *
+     * It decides which steps the Business Setup case actually runs: whether the Partners and
+     * documents step happens at all, and whether the shell-company fields appear on it and on
+     * Ownership and parent company. The server worked it out by reading the OTHER lines for the
+     * word "formation", which is the best you can do when nothing says it outright — and is a
+     * guess, on the one fact the whole case turns on.
+     *
+     * Three, because the firm sells three. Left blank the server still guesses, so a quotation
+     * written before this existed is unaffected.
+     */
+    const _qcNeedsShape9 = (nm) => /business\s*setup|company\s*setup|company\s*formation\s*package/i.test(String(nm || ''));
+    const QC_SHAPES9 = [
+      ['plain', 'Plain', 'A Saudi company. No foreign parent, no shells.'],
+      ['service', 'Service', 'A foreign parent is acquired. No shell companies.'],
+      ['trading', 'Trading', 'A foreign parent over shell companies.'],
+    ];
     const ACQ_COUNTRY_SEED9 = ['India', 'Oman', 'UK', 'UAE', 'Bahrain', 'Pakistan', 'USA', 'Canada'];
     const _acqCountries9 = (() => {
       const saved9 = this.state.acqCountryData && Array.isArray(this.state.acqCountryData.items)
@@ -52448,7 +52493,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       // row simply stopped belonging to anybody, and every count by company quietly lost it.
       qcClientId: raw9.companyId || null,
       qcLines: (Array.isArray(raw9.items) && raw9.items.length ? raw9.items : [{ name: '', units: 1, price: '' }])
-        .map(it9 => [it9.name || '', String(it9.units == null ? 1 : it9.units), String(it9.price == null ? '' : it9.price), _qcKindOf(it9.kind), String(it9.country || ''), String(it9.vat || ''), String(it9.disc == null || !Number(it9.disc) ? '' : it9.disc), String(it9.discFrom || '')]),
+        .map(it9 => [it9.name || '', String(it9.units == null ? 1 : it9.units), String(it9.price == null ? '' : it9.price), _qcKindOf(it9.kind), String(it9.country || ''), String(it9.vat || ''), String(it9.disc == null || !Number(it9.disc) ? '' : it9.disc), String(it9.discFrom || ''), String(it9.setupShape || '')]),
       // The schedule as stored. A quotation written before this existed has none, which is not the
       // same as an empty one and prints the same either way.
       qcTerms: (Array.isArray(raw9.milestones) ? raw9.milestones : [])
@@ -52554,6 +52599,10 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           const vt5 = own5 || _vatOfName9(it5.name);
           if (own5 || vt5 !== 'standard') it5.vat = vt5;
           if (_qcNeedsCountry9(it5.name) && String(l5[4] || '').trim()) it5.country = String(l5[4]).trim();
+          // The shape the officer picked. Only on a setup line, and only when one was picked —
+          // absent means "work it out from the other lines", which is what the server did before
+          // this existed and still does for every quotation written then.
+          if (_qcNeedsShape9(it5.name) && String(l5[8] || '').trim()) it5.setupShape = String(l5[8]).trim();
           // WHAT WAS TAKEN OFF THIS LINE, as money, clamped to the line. Stored as an amount even
           // when it was typed as a percentage: the document has to say what was agreed, not a rule
           // to re-evaluate against prices that may since have been corrected.
@@ -53102,6 +53151,27 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
         //
         // The last option edits the list itself. A country the firm starts selling should not need
         // a release, and a separate settings screen for eight words is a screen nobody finds.
+        ...(() => {
+          const sid9 = 'qcshape-' + i;
+          const sopen9 = this.state.openDd === sid9;
+          const scur9 = String(l[8] || '');
+          const shit9 = QC_SHAPES9.find(x9 => x9[0] === scur9);
+          const sset9 = (v9) => _qcEdit9(h => { const a = h.lines.map(x => [...x]); if (a[i]) a[i][8] = v9; return { qcLines: a, qcTerms: h.terms, qcSubject: h.subject, qcNotes: h.notes, openDd: null }; });
+          return {
+            needsShape: _qcNeedsShape9(l[0]),
+            shapeLabel: shit9 ? shit9[1] : 'Choose the shape…',
+            shapeFg: shit9 ? '#1A1523' : '#A9A6B4',
+            shapeHint: shit9 ? shit9[2] : 'Decides which steps the setup case runs. Left unset, it is worked out from the other lines.',
+            sdOpen: sopen9,
+            sdToggle: () => this.setState({ openDd: sopen9 ? null : sid9 }),
+            shapeOpts: QC_SHAPES9.map(([k9, lab9, desc9]) => ({
+              label: lab9, desc: desc9,
+              weight: k9 === scur9 ? '700' : '500',
+              color: k9 === scur9 ? '#7C00FF' : '#1A1523',
+              pick: () => sset9(k9),
+            })),
+          };
+        })(),
         ...(() => {
           const cid9 = 'qccountry-' + i;
           const open9 = this.state.openDd === cid9;

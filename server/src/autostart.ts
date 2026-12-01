@@ -1,9 +1,15 @@
 /**
- * A WORKFLOW BEGINS BECAUSE A PERSON STARTED IT.
+ * NO CASE OPENS UNATTENDED.
  *
- * The firm's rule, decided 01-12-2026: nothing opens a case by itself. The system may NOTICE that
- * something is due — a document inside its lead time, a monthly service, an accepted quotation —
- * and it says so. Opening the case is a person's act.
+ * The firm's rule, decided 01-12-2026: the clock must not open a case. The system may NOTICE that
+ * something is due — a document inside its lead time, a monthly service — and it says so. Somebody
+ * then decides whether there is work to do.
+ *
+ * THE LINE IS "DID A PERSON DO SOMETHING", NOT "DID CODE CALL IT". Accepting a quotation still
+ * opens its case, and should: a person accepted it, the sale is made, and the flow was chosen on
+ * the quotation itself. Making them open the case by hand afterwards would be retyping what the
+ * quotation already says. What the rule forbids is the nightly tick reading a document nobody
+ * mentioned and putting PRO steps in a queue for work the firm has not agreed to do.
  *
  * What this replaced. Completing a Business Setup case filed the CR and the MISA licence, and the
  * nightly tick read those two documents and opened two renewal cases for a client whose setup was
@@ -15,14 +21,14 @@
  * `startInstance`. Nothing is lost by not starting, because starting was never the thing that
  * noticed; it was the thing that acted without being asked.
  *
- * TO TURN AUTOMATIC STARTING BACK ON, set AUTO_START_WORKFLOWS to true. It is one constant, read
- * by every site that could open a case on its own, so the rule cannot be half-applied — which is
+ * TO TURN UNATTENDED STARTING BACK ON, set START_RUNS_UNATTENDED to true. It is one constant, read
+ * by every site where a clock could open a case, so the rule cannot be half-applied — which is
  * what a per-template switch would have become the first time somebody added a template.
  */
 import { prisma } from "./db.js";
 
-/** False: the system notices and tells somebody. True: it opens the case itself, as it used to. */
-export const AUTO_START_WORKFLOWS = false;
+/** False: the clock notices and tells somebody. True: it opens the case itself, as it used to. */
+export const START_RUNS_UNATTENDED = false;
 
 /**
  * Say that a case is due, at most once per key.

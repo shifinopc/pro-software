@@ -28,6 +28,9 @@ export const EXPECTED: string[] = [
   // Nothing opens a case by itself. Mostly a grep of the source, on purpose — the rule fails by
   // somebody adding a sixth place that starts a run, not by the five changing their minds.
   "autostart-rule-check.ts",
+  // The setup shape the quotation picks, and the dc template reading only keys the api provides —
+  // a missing key renders an empty control with no error anywhere.
+  "setup-shape-check.ts",
   // A wait that ends on a date the run holds, and re-arms when that date is rewritten. Every way it
   // breaks is silent — see the check.
   "reservation-clock-check.ts",

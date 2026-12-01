@@ -12,7 +12,6 @@
 //     classify than silently drop something the client is paying for.
 //   · a broken workflow template costs that ONE line its run, not the whole delivery.
 import { prisma } from "./db.js";
-import { AUTO_START_WORKFLOWS, announceInsteadOfStarting } from "./autostart.js";
 import { startInstance, describeTemplate, resolveStaffByName } from "./workflow.js";
 import { nextNumber } from "./sequence.js";
 import { logActivity, logNotification } from "./auth.js";
@@ -85,14 +84,19 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
   // company is being bought or incorporated IN, which decides nearly everything about the work —
   // and until now it was agreed on the quotation and then written down nowhere the officer doing
   // the job could read it.
-  const lines: { name: string; units: number; country: string; kind: string }[] = items.length
+  // `setupShape` rides along the same way, on the line that sells the setup: it is the officer
+  // SAYING which shape was sold rather than the derivation below guessing it from the words on the
+  // other lines. Blank on everything else, and blank on a quotation written before the picker
+  // existed — which is why the guess is kept as the fallback.
+  const lines: { name: string; units: number; country: string; kind: string; setupShape: string }[] = items.length
     ? items.map((it: any) => ({
         name: String(it?.name ?? "").trim(),
         units: Number(it?.units) > 0 ? Number(it.units) : 1,
         country: String(it?.country ?? "").trim(),
         kind: String(it?.kind ?? "").trim().toLowerCase(),
+        setupShape: String(it?.setupShape ?? "").trim().toLowerCase(),
       })).filter(l => l.name)
-    : (q.service ? [{ name: String(q.service).trim(), units: 1, country: "", kind: "" }] : []);
+    : (q.service ? [{ name: String(q.service).trim(), units: 1, country: "", kind: "", setupShape: "" }] : []);
 
   const services = await prisma.serviceItem.findMany({
     select: { id: true, name: true, sla: true, time: true, docType: true, workflowId: true },
@@ -114,7 +118,7 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
    */
   const sold = q.serviceItemId ? services.find(s2 => s2.id === q.serviceItemId) ?? null : null;
   if (sold && !lines.some(l => matchService(l.name, services)?.id === sold.id)) {
-    lines.unshift({ name: sold.name, units: 1, country: "", kind: "service" });
+    lines.unshift({ name: sold.name, units: 1, country: "", kind: "service", setupShape: "" });
   }
   if (!lines.length) return { ...empty, reason: "That quotation has no line items to deliver" };
 
@@ -245,16 +249,14 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
       });
 
       let runId: string | null = null;
-      // Accepting the quotation raises the TASK above — the officer has work and knows what it is.
-      // The case itself is opened by a person, from the Workflows screen, because the firm's rule
-      // is that nothing starts a run but somebody deciding to.
-      if (svc?.workflowId && !AUTO_START_WORKFLOWS) {
-        await announceInsteadOfStarting(`case-due:quotation:${q.id}:${svc.id}`, {
-          type: "task",
-          title: `Ready to start: ${svc.name} — ${q.clientName ?? "Client"}`,
-          message: `Quotation ${q.number ?? ""} accepted · start the workflow when you are ready`.trim(),
-        });
-      } else if (svc?.workflowId) {
+      // ACCEPTING A QUOTATION IS A PERSON'S ACT, so this one still opens the case.
+      //
+      // The firm's rule is that no case opens UNATTENDED — the nightly tick must not read a
+      // document and put PRO steps in somebody's queue for work nobody agreed to. A quotation that
+      // somebody accepted is the opposite of that: the sale is made, the flow was chosen on the
+      // quotation, and making the officer open the case by hand would only be retyping what the
+      // quotation already says.
+      if (svc?.workflowId) {
         try {
           const run = await startInstance(svc.workflowId, {
             title: `${svc.name}${where} — ${q.clientName ?? "Client"}`,
@@ -286,7 +288,14 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
               //   trading  · an acquisition AND a formation: a parent over shell companies
               // Always written, including "plain", because a case with no value is a case the
               // steps cannot tell apart from one that started before any of this existed.
-              setupKind: !parts.length ? "plain" : (parts.some(x => /formation/i.test(x)) ? "trading" : "service"),
+              //
+              // CHOSEN ON THE QUOTATION WHERE SOMEBODY CHOSE IT. The derivation below reads the
+              // OTHER lines for the word "formation", which was the best available answer while
+              // nothing on the quotation said the shape outright. It is still the answer for every
+              // quotation written before the picker existed, and for one where nobody picked.
+              setupKind: ["plain", "service", "trading"].includes(line.setupShape)
+                ? line.setupShape
+                : (!parts.length ? "plain" : (parts.some(x => /formation/i.test(x)) ? "trading" : "service")),
             },
             // `engineVariables`, NOT `variables`: callerVariables() drops every key beginning with
             // an underscore, because those are the engine's own. Passed as caller variables these
@@ -501,16 +510,8 @@ export async function acceptServiceRequest(
   // email never promises a process that failed to launch.
   let stepCount = 0;
   let firstStep: string | null = null;
-  // Same rule as the quotation above. `stepCount`/`firstStep` stay zero, and the acceptance email
-  // already only describes a process when a run actually started — so the client is told the
-  // request is accepted and nothing is promised that has not begun.
-  if (svc?.workflowId && !AUTO_START_WORKFLOWS) {
-    await announceInsteadOfStarting(`case-due:request:${rq.id}`, {
-      type: "task",
-      title: `Ready to start: ${title}`,
-      message: `Request ${rq.number ?? ""} accepted · start the workflow when you are ready`.trim(),
-    });
-  } else if (svc?.workflowId) {
+  // Same as the quotation above: a member of staff accepted this request, so the case opens.
+  if (svc?.workflowId) {
     try {
       const run = await startInstance(svc.workflowId, {
         title,

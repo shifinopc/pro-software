@@ -1,12 +1,15 @@
 /**
- * NOTHING OPENS A CASE BY ITSELF.
+ * NO CASE OPENS UNATTENDED.
  *
  *   npx tsx scripts/autostart-rule-check.ts
  *
- * The firm's rule, decided 01-12-2026: the system may notice that something is due and say so;
- * opening the case is a person's act. Before it, finishing a Business Setup filed the CR and the
- * MISA licence and the nightly tick opened two renewal cases for a client whose setup was still
- * being finished.
+ * The firm's rule, decided 01-12-2026: the CLOCK may notice that something is due and say so, and
+ * somebody then decides whether there is work to do. Before it, finishing a Business Setup filed
+ * the CR and the MISA licence and the nightly tick opened two renewal cases for a client whose
+ * setup was still being finished.
+ *
+ * Accepting a quotation is NOT this. A person accepted it, so its case opens — delivery.ts is
+ * deliberately not covered below.
  *
  * Two things are checked, and the second is the one that will actually catch the regression.
  *
@@ -22,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { prisma } from "../src/db.js";
-import { AUTO_START_WORKFLOWS } from "../src/autostart.js";
+import { START_RUNS_UNATTENDED } from "../src/autostart.js";
 import { triggerRenewals } from "../src/jobs.js";
 import { isScratchDb, refusal } from "./_scratch-db.js";
 
@@ -39,30 +42,30 @@ const src = (f: string) => readFileSync(join(import.meta.dirname, "..", "src", f
 //
 // Done first: it needs no database and names the file and line, which is the useful failure.
 {
-  for (const f of ["jobs.ts", "delivery.ts"]) {
+  for (const f of ["jobs.ts"]) {
     const lines = src(f).split("\n");
-    const guarded = lines.some(l => l.includes("AUTO_START_WORKFLOWS"));
+    const guarded = lines.some(l => l.includes("START_RUNS_UNATTENDED"));
     const starts = lines.map((l, i) => [l, i + 1] as const).filter(([l]) => /\bstartInstance\s*\(/.test(l));
     assert.ok(starts.length, `${f} no longer calls startInstance — if that is deliberate, this check needs updating`);
-    assert.ok(guarded, `${f} opens cases but never reads AUTO_START_WORKFLOWS, so the rule does not reach it`);
+    assert.ok(guarded, `${f} opens cases but never reads START_RUNS_UNATTENDED, so the rule does not reach it`);
     // Each call must have the rule somewhere above it in the same function-ish neighbourhood. Read
     // generously (60 lines) — the point is to catch a site added with no guard at all.
     for (const [, line] of starts) {
       const near = lines.slice(Math.max(0, line - 60), line).join("\n");
-      assert.ok(near.includes("AUTO_START_WORKFLOWS"),
-        `${f}:${line} opens a case with no sign of the rule above it — every automatic start must be behind AUTO_START_WORKFLOWS`);
+      assert.ok(near.includes("START_RUNS_UNATTENDED"),
+        `${f}:${line} opens a case with no sign of the rule above it — every unattended start must be behind START_RUNS_UNATTENDED`);
     }
   }
   // …and the one that SHOULD start a run: the route a person's click reaches.
   const wf = src("workflow.ts");
   assert.ok(/R\.post\("\/instances"/.test(wf) || /startInstance\(templateId/.test(wf),
     "the manual start route is gone — a rule that nothing starts automatically needs something that starts manually");
-  assert.ok(!wf.includes("AUTO_START_WORKFLOWS"),
+  assert.ok(!wf.includes("START_RUNS_UNATTENDED"),
     "the manual start route is behind the automatic-start rule, so nobody can start a case at all");
   console.log("source: every automatic start is behind the rule; the manual route is not");
 }
 
-assert.equal(AUTO_START_WORKFLOWS, false, "automatic starting is switched back on");
+assert.equal(START_RUNS_UNATTENDED, false, "automatic starting is switched back on");
 
 // ── 1 · behaviour ──────────────────────────────────────────────────────────────────────────────
 async function main() {
