@@ -322,6 +322,8 @@ export const TOOLS: string[] = [
   "add-manager-step",
   // Sends a running case back to an earlier step, cancelling where it sat. --apply to write.
   "rewind-run",
+  // Shape 12 bills on the CR, not on a MISA licence it never applies for. --apply to write.
+  "gcc-no-misa",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
