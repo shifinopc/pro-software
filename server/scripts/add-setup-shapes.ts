@@ -44,6 +44,16 @@ g.nodes = Array.isArray(g.nodes) ? g.nodes : [];
 g.edges = Array.isArray(g.edges) ? g.edges : [];
 console.log(`"${tpl.name}" — ${g.nodes.length} nodes, ${g.edges.length} edges, ${tpl.active ? "ACTIVE" : "inactive"}\n`);
 
+/**
+ * Is this condition already the one we are about to write?
+ *
+ * Compared field by field, NOT by stringifying: MySQL stores JSON with its keys sorted, so the
+ * condition comes back as {in, var} however it was written and a string comparison never matches.
+ * That made the script re-apply its own work on every run and report changes it had not made.
+ */
+const sameCond = (cond: any, list: string) =>
+  !!cond && cond.var === "setupKind" && String(cond.in ?? "") === list && cond.equals === undefined;
+
 const node = (id: string) => g.nodes.find((n: any) => n.id === id);
 const capture = (nodeId: string, varName: string) =>
   (node(nodeId)?.config?.captures ?? []).find((c: any) => c?.var === varName);
@@ -74,7 +84,7 @@ const changes: string[] = [];
   const cap = capture("acq_partners", "shellCompanyNames");
   if (!cap) {
     console.log('  !! "Partners and documents" has no shell-name rows to condition');
-  } else if (JSON.stringify(cap.showIf) === JSON.stringify({ var: "setupKind", in: FORMS_SHELLS })) {
+  } else if (sameCond(cap.showIf, FORMS_SHELLS)) {
     console.log("  · the shell-name rows already follow who forms the shells");
   } else {
     cap.showIf = { var: "setupKind", in: FORMS_SHELLS };
@@ -87,7 +97,7 @@ const changes: string[] = [];
   const cap = capture("parent_docs", "shellCompanies");
   if (!cap) {
     console.log('  !! "Ownership and parent company" has no shell-document rows to condition');
-  } else if (JSON.stringify(cap.showIf) === JSON.stringify({ var: "setupKind", in: HOLDS_SHELLS })) {
+  } else if (sameCond(cap.showIf, HOLDS_SHELLS)) {
     console.log("  · the shell-document rows already follow who holds the shells");
   } else {
     const was = JSON.stringify(cap.showIf);
