@@ -113,6 +113,24 @@ const shapes = (() => {
     "there is no way back to 'not a setup' once a shape has been chosen");
   assert.ok(/\[none9\]\.concat\(QC_SHAPES9\)/.test(html), "the blank option is not in the list");
 
+  // ── REQUIRED WHEN THE DEAL IS FOR A SETUP ────────────────────────────────────────────────
+  //
+  // Asked of the deal's PRODUCT, not of the words on a line: a quotation opened from a deal is
+  // titled "New business - Acme" and says nothing about setups. Left unanswered the server falls
+  // back to reading the lines for "formation", which is right often enough to be dangerous — it is
+  // silent, and the case opens either way.
+  assert.ok(/const _qcShapeRequired9 = \(\) => \{/.test(html),
+    "the requirement test is gone, so a setup deal can be quoted without saying which setup");
+  assert.ok(/qcDealProductId: deal\.productId \|\| null/.test(html),
+    "the deal's product is not carried onto the quotation, so the requirement can never fire");
+  assert.ok(/qcDealId: null, qcDealProductId: null/.test(html),
+    "a fresh quotation would inherit the last deal's product and demand a shape for nothing");
+  assert.ok(/if \(_qcShapeRequired9\(\) && !String\(this\.state\.qcShape \|\| ''\)\.trim\(\)\)/.test(html),
+    "Save does not refuse a setup quotation with no shape — the marker would be decoration");
+  assert.ok(/b9\.var === 'setupKind'/.test(html.slice(html.indexOf("_qcShapeRequired9 = "), html.indexOf("_qcShapeRequired9 = ") + 1600)),
+    "the requirement no longer asks which workflow branches on setupKind, so it is matching words again");
+  assert.ok(/\{\{ qcShapeRequired \}\}/.test(html), "nothing on screen says the field is required");
+
   // Saved, and still there when the quotation is reopened.
   assert.ok(/setupShape: this\.state\.qcShape \|\| null/.test(html), "the chosen shape is never sent to the server");
   assert.ok(/qcShape: raw9\.setupShape \|\| ''/.test(html),

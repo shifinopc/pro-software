@@ -12668,9 +12668,9 @@
                  needed it. Choosing a shape is how the quotation says what it sells, and it
                  decides which steps the case runs. -->
             <div data-dd style="margin-top:12px;">
-              <div style="font-size:9px; font-weight:700; color:#A9A6B4;">SETUP SHAPE</div>
+              <div style="font-size:9px; font-weight:700; color:#A9A6B4;">SETUP SHAPE <sc-if value="{{ qcShapeRequired }}" hint-placeholder-val="{{ false }}"><span style="color:#C0353A;">*</span></sc-if></div>
               <div style="position:relative; margin-top:5px;">
-                <div onClick="{{ qcShapeToggle }}" style="display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #DDD9E6; border-radius:9px; padding:8px 10px; font-size:11px; font-weight:600; color:{{ qcShapeFg }}; background:#FCFBFE; cursor:pointer;" style-hover="border-color:#7C00FF;">
+                <div onClick="{{ qcShapeToggle }}" style="display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid {{ qcShapeBd }}; border-radius:9px; padding:8px 10px; font-size:11px; font-weight:600; color:{{ qcShapeFg }}; background:#FCFBFE; cursor:pointer;" style-hover="border-color:#7C00FF;">
                   <span>{{ qcShapeLabel }}</span>
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#A9A6B4" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
                 </div>
@@ -22063,6 +22063,10 @@ class Component extends DCLogic {
           // they were being quoted for.
           qcLines: [[deal.title || title || '', '1', price9]],
           qcDealId: id,
+          // WHAT THE DEAL IS SELLING, carried so the composer can insist on the setup shape when
+          // the deal is for a company setup. The product is the deal's own answer to "what kind of
+          // work is this", which is a better thing to ask than the words somebody typed in a line.
+          qcDealProductId: deal.productId || null,
           // Seeded from what this kind of work is sold on — see _termsForProduct.
           ...(this._termsForProduct(deal.productId) ? { qcTerms: this._termsForProduct(deal.productId) } : {}),
           // The move this quotation was opened in order to make possible. Retried after saving —
@@ -52285,6 +52289,40 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
      *   service  acquisition                   → Partners and documents runs
      *   trading  acquisition + formation       → and the shell-company fields appear on it
      */
+    /**
+     * IS THIS QUOTATION'S DEAL FOR A COMPANY SETUP?
+     *
+     * Asked of the DEAL'S PRODUCT, which is the deal's own answer to "what kind of work is this",
+     * rather than of the words somebody typed into a line — a quotation opened from a deal is
+     * titled "New business — Acme" and says nothing about setups.
+     *
+     * The product is paired with the catalogue the same lenient way the server pairs a line with a
+     * service: the product "Business Setup" and the service "Business Setup" are the same thing
+     * said in two lists. The service that matters is the one whose workflow actually BRANCHES on
+     * setupKind, so a firm whose service is named something else is still covered, and a
+     * structural scan of the branches rather than a stringify of ten graphs keeps this cheap
+     * enough to run on every render of an open composer.
+     */
+    const _qcShapeRequired9 = () => {
+      const pid9 = this.state.qcDealProductId;
+      if (!pid9) return false;
+      const prods9 = Array.isArray(this.state.productsData) ? this.state.productsData : [];
+      const pname9 = String((prods9.find(x9 => x9.id === pid9) || {}).name || '').trim().toLowerCase();
+      if (!pname9) return false;
+      const tpls9 = Array.isArray(this.state.wfTemplates) ? this.state.wfTemplates : [];
+      const branchy9 = new Set(tpls9.filter(t9 => {
+        const ns9 = (t9 && t9.graph && Array.isArray(t9.graph.nodes)) ? t9.graph.nodes : [];
+        return ns9.some(n9 => Array.isArray(n9 && n9.config && n9.config.branches)
+          && n9.config.branches.some(b9 => b9 && b9.var === 'setupKind'));
+      }).map(t9 => t9.id));
+      return (Array.isArray(this.state.serviceItemsData) ? this.state.serviceItemsData : [])
+        .filter(s9 => s9 && s9.workflowId && branchy9.has(s9.workflowId))
+        .some(s9 => {
+          const n9 = String(s9.name || '').trim().toLowerCase();
+          return !!n9 && (n9 === pname9 || n9.indexOf(pname9) >= 0 || pname9.indexOf(n9) >= 0);
+        });
+    };
+
     const QC_SHAPES9 = [
       ['service', 'Business setup with acquisition only',
        'A service company whose parent company the firm acquires.'],
@@ -52478,7 +52516,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
         qcTerms: [],
         // Cleared with everything else, or a quotation composed later would attach itself to the
         // deal somebody quoted an hour ago.
-        qcDealId: null, qcThenMove: null,
+        qcDealId: null, qcDealProductId: null, qcThenMove: null,
         qcCur: sysCurCode, qcVat: null, qcNextNo: null });
       const t9 = localStorage.getItem('stimespro:token');
       fetch((this._apiBase || 'http://localhost:4100') + '/api/quotations/next-number', { headers: t9 ? { Authorization: 'Bearer ' + t9 } : {} })
@@ -52548,6 +52586,18 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       if (!client || client === QC_PICK) return this.setState({ qcErr: 'Pick the client this quotation is for' });
       const valid = (st.qcLines || []).filter(l => String(l[0]).trim() && parseFloat(l[2]));
       if (!valid.length) return this.setState({ qcErr: 'Add at least one item with a price' });
+      /**
+       * A SETUP DEAL HAS TO SAY WHICH SETUP.
+       *
+       * The shape decides which steps the case runs - whether the parent company is acquired, and
+       * whether there are shell companies to form - and left unanswered the server falls back to
+       * reading the lines for the word "formation". That guess is right often enough to be
+       * dangerous: it is silent, and the case opens either way. On a deal whose PRODUCT is the
+       * setup, the person writing the quotation is the one who knows, so they are asked.
+       */
+      if (_qcShapeRequired9() && !String(this.state.qcShape || '').trim()) {
+        return this.setState({ qcErr: 'Choose the setup shape - this deal is for a company setup, and the shape decides which steps the case runs' });
+      }
       // `min` on the picker is not enough on its own: it stops you CHOOSING an earlier date, but a
       // date already chosen survives moving the issue date forward, and a typed value bypasses it.
       const iss9 = st.qcIssued || '';
@@ -53120,10 +53170,16 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
         const hit9 = QC_SHAPES9.find(x9 => x9[0] === cur9);
         const open9 = this.state.openDd === 'qcshape';
         const none9 = ['', 'Not a company setup', 'This quotation sells something else.'];
+        const need9 = _qcShapeRequired9();
         return {
+          qcShapeRequired: need9,
+          qcShapeMissing: need9 && !hit9,
           qcShapeLabel: hit9 ? hit9[1] : none9[1],
-          qcShapeFg: hit9 ? '#1A1523' : '#8C8899',
-          qcShapeDesc: hit9 ? hit9[2] : 'Choose a shape to sell a company setup — it decides which steps the case runs.',
+          qcShapeFg: hit9 ? '#1A1523' : (need9 ? '#C0353A' : '#8C8899'),
+          qcShapeBd: (need9 && !hit9) ? '#C0353A' : '#DDD9E6',
+          qcShapeDesc: hit9 ? hit9[2]
+            : (need9 ? 'This deal is for a company setup, so the shape is required — it decides which steps the case runs.'
+                     : 'Choose a shape to sell a company setup — it decides which steps the case runs.'),
           qcShapeOpen: open9,
           qcShapeToggle: () => this.setState({ openDd: open9 ? null : 'qcshape' }),
           qcShapeOpts: [none9].concat(QC_SHAPES9).map(([k9, lab9, desc9]) => ({
