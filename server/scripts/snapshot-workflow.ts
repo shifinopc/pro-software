@@ -27,7 +27,13 @@ const arg = (k: string) => {
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
 
-const NAME = arg("name") ?? "Business Setup";
+/**
+ * --template is accepted too, because every other script here takes the flow by that name. It used
+ * to be --name alone, and an unknown flag is silently ignored: four snapshots went to the generic
+ * "Business Setup" and overwrote each other, while the shapes they were meant to record got none.
+ * A wrong snapshot is worse than no snapshot — it is a record nobody doubts.
+ */
+const NAME = arg("name") ?? arg("template") ?? "Business Setup";
 const AS = (arg("as") ?? "approved").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const tpl = await prisma.workflowTemplate.findFirst({ where: { name: NAME } });
