@@ -36,7 +36,7 @@ const graph = {
   nodes: [
     { id: "start", type: "start", label: "Name reserved" },
     { id: "nw_wait", type: "delay", label: "Wait until a week before expiry",
-      config: { untilVar: "tradeNameExpiry", leadDays: 7 } },
+      config: { untilVar: "tradeNameExpiry", leadDays: 7, minHours: 24 } },
     { id: "nw_check", type: "decision", label: "Has the CR come through?",
       config: { branches: [{ var: "crNumber", op: "truthy", key: "done" }] } },
     { id: "nw_act", type: "task", label: "Reservation expires in a week",
@@ -133,14 +133,22 @@ async function main() {
   assert.equal(ymd(new Date(again!).getTime()), ymd(new Date(`${extended}T00:00:00Z`).getTime() - 7 * DAY),
     "the clock re-armed against the OLD expiry date — every later extension would be ignored");
 
-  // ── 5 · a new date that is itself inside the week re-raises at once, and still terminates ──
+  // ── 5 · AN EXTENSION SHORTER THAN THE LEAD WINDOW MUST NOT NAG ────────────────────────────
+  //
+  // The officer pressed Extend, typed a date seven days out and the same reminder came back in the
+  // same minute — right, and useless. A date inside the window is still a date inside the window,
+  // so the prompt is due; `minHours` only says it is not due AGAIN today.
   const d = await startInstance(tpl.id, { title: `${TAG} short`, variables: { tradeNameExpiry: soon } });
   t = await openTask(d!.id);
+  assert.equal(t?.nodeId, "nw_act", "the FIRST prompt must never be held back — this name expires in three days");
   await completeTask(t!.id, { actor: "check", outcome: "extend" });
   t = await openTask(d!.id);
   await completeTask(t!.id, { actor: "check", variables: { extensionPaid: "paid", tradeNameExpiry: ymd(Date.now() + 2 * DAY) } });
-  t = await openTask(d!.id);
-  assert.equal(t?.nodeId, "nw_act", "a two-day extension should put the choice straight back up");
+  assert.equal(await openTask(d!.id), null, "a short extension nagged: the same step came back the moment it was answered");
+  const soonest = await sleepingUntil(d!.id, "nw_wait");
+  assert.ok(soonest, "the clock went quiet without arming — the reminder would never return");
+  const gap = (new Date(soonest!).getTime() - Date.now()) / 3_600_000;
+  assert.ok(gap > 23 && gap <= 24, `the repeat is due in ${gap.toFixed(1)}h, which is not the 24h floor`);
 
   // ── 6 · the CR arrives: the clock retires and does not hold the case open ──────────────────
   const e = await startInstance(tpl.id, { title: `${TAG} done`, variables: { tradeNameExpiry: soon, crNumber: "1010-123456" } });

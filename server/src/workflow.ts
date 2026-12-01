@@ -1068,8 +1068,29 @@ export async function runFrontier(inst: any, g: Graph, frontier: string[]) {
           const lead = Number(c.leadDays) > 0 ? Number(c.leadDays) : 0;
           const until = base.getTime() - lead * 86_400_000;
           if (until <= Date.now()) {
-            // The moment is already behind us: the deadline is inside the lead window (or past). Go
-            // straight on, so whatever this wait guards happens NOW rather than never.
+            /**
+             * The moment is already behind us: the deadline is inside the lead window, or past. Go
+             * straight on, so whatever this wait guards happens NOW rather than never —
+             *
+             * …UNLESS THIS WAIT ALREADY FIRED RECENTLY. A trade name extended by seven days, with a
+             * seven-day lead, computes a wake moment of today: the officer pressed Extend, entered
+             * the new date, and the same reminder came back in the same minute. It was right and it
+             * was useless, and a reminder that nags is one people learn to click past.
+             *
+             * `minHours` is the floor between two firings of the same wait. The FIRST one is never
+             * delayed — a name expiring today must be raised today — so this can only ever space out
+             * a repeat, never silence the original.
+             */
+            const floorMs = (Number(c.minHours) > 0 ? Number(c.minHours) : 0) * 3600_000;
+            const last = Date.parse(String((vars._woke ?? {})[nodeId] ?? ""));
+            const earliest = isNaN(last) ? 0 : last + floorMs;
+            if (floorMs && earliest > Date.now()) {
+              vars._delays = vars._delays || {};
+              vars._delays[nodeId] = new Date(earliest).toISOString();
+              await log("delay.waiting", nodeId, `${node.label ?? "Delay"} — ${raw} is inside the ${lead}-day window, but this was raised less than ${floorMs / 3600_000}h ago, so the next prompt is ${new Date(earliest).toISOString()}`);
+              break;
+            }
+            vars._woke = { ...(vars._woke ?? {}), [nodeId]: nowISO() };
             await log("delay.skipped", nodeId, `${node.label ?? "Delay"} — ${raw} is already within ${lead} day(s), so the run continues immediately`);
             queue.push(...nextTargets(g, nodeId));
             break;
@@ -1831,6 +1852,11 @@ export async function resumeDueDelays(): Promise<{ waiting: number; resumed: num
     for (const nodeId of due) {
       delete delays[nodeId];
       vars._delays = delays;
+      // WHEN THIS WAIT LAST SPOKE. A wait that ends here has fired just as surely as one that fell
+      // straight through, and `minHours` above reads this to decide whether a repeat is too soon.
+      // Without it, the first prompt after a normal wake would never be counted and a short
+      // extension could still bounce the same step back immediately.
+      vars._woke = { ...(vars._woke ?? {}), [nodeId]: nowISO() };
       // Cleared FIRST, so a failure below cannot leave a wait that fires again every hour.
       await prisma.workflowInstance.update({ where: { id: inst.id }, data: { variables: vars } });
       await prisma.workflowLog.create({ data: { instanceId: inst.id, nodeId, action: "delay.resumed", detail: "the wait is over", actor: "engine", at: nowISO() } });

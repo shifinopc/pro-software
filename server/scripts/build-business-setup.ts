@@ -368,7 +368,9 @@ const nodes: N[] = [
    */
   { id: "nw_split", type: "parallel_split", label: "Licence work and the reservation clock" },
   { id: "nw_wait", type: "delay", label: "Wait until a week before the reservation expires",
-    config: { untilVar: "tradeNameExpiry", leadDays: 7 } },
+    // minHours is the floor between two firings: extending by less than the lead window would
+    // otherwise bring the same reminder back in the same minute.
+    config: { untilVar: "tradeNameExpiry", leadDays: 7, minHours: 24 } },
   decision("nw_check", "Has the CR come through?", [
     { var: "crNumber", op: "truthy", key: "done" },
   ]),

@@ -44,7 +44,9 @@ const nodes = [
   {
     id: "nw_wait", type: "delay", label: "Wait until a week before the reservation expires",
     // Reads the variable EVERY pass, which is what makes an extension a loop rather than one reminder.
-    config: { untilVar: EXPIRY_VAR, leadDays: 7 },
+    // minHours: a name extended by less than the lead window computes a wake moment of today, so
+    // without a floor the reminder returns in the same minute the officer answered it. Once a day.
+    config: { untilVar: EXPIRY_VAR, leadDays: 7, minHours: 24 },
   },
   {
     id: "nw_check", type: "decision", label: "Has the CR been requested?",
