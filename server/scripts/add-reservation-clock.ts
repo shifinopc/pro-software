@@ -27,6 +27,8 @@
  * not two clocks. The graph it replaces is kept as a dated, inactive template row — the same way
  * "Business Setup — before trimming 2026-11-28" was kept — so the previous shape can be read back.
  */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { prisma } from "../src/db.js";
 import { validateGraph } from "../src/workflow-validate.js";
 
@@ -171,18 +173,21 @@ console.log(`  (the "Reservation clock retired" warning is expected and is expla
 console.log(`\nresult: ${g.nodes.length} nodes, ${g.edges.length} edges`);
 if (!APPLY) { console.log("\ndry run — nothing written. Add --apply.\n"); process.exit(0); }
 
-// The shape being replaced, kept readable. Same convention as the existing
-// "Business Setup — before trimming" row: inactive, dated, nothing points at it.
+/**
+ * The shape being replaced, kept as a FILE rather than another template row.
+ *
+ * The first version wrote it back as a dated inactive template, copying the convention it found in
+ * the database ("Business Setup — before trimming 2026-11-28"). That convention is a bad one: the
+ * Workflow Builder lists every template, so each backup is another "Business Setup" on the screen
+ * people pick from, and the obvious reading of two Business Setups is that somebody built a second
+ * flow. A file is a better archive and appears nowhere.
+ */
 const stamp = new Date().toISOString().slice(0, 10).split("-").reverse().join("-");
-const backupName = `${tpl.name} — before the reservation clock ${stamp}`;
-if (!(await prisma.workflowTemplate.findFirst({ where: { name: backupName } }))) {
-  await prisma.workflowTemplate.create({
-    data: { name: backupName, description: `Copy of "${tpl.name}" as it was before the trade name reservation clock was added.`,
-            graph: tpl.graph as any, entityType: tpl.entityType, trigger: tpl.trigger, country: (tpl as any).country ?? null,
-            active: false, version: 1 } as any,
-  });
-  console.log(`kept the previous shape as "${backupName}"`);
-}
+const dir = join(import.meta.dirname, "..", "backups");
+mkdirSync(dir, { recursive: true });
+const backup = join(dir, `${tpl.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-before-the-reservation-clock-${stamp}.json`);
+writeFileSync(backup, JSON.stringify(tpl.graph, null, 1));
+console.log(`kept the previous shape in ${backup}`);
 
 await prisma.workflowTemplate.update({ where: { id: tpl.id }, data: { graph: g as any } });
 console.log(`written to "${tpl.name}" (${tpl.id})`);
