@@ -85,18 +85,54 @@ const shapes = (() => {
 }
 
 // ── which lines offer it ───────────────────────────────────────────────────────────────────────
+//
+// Asked of the CATALOGUE, not of the words on the line: the line matches a service, the service
+// names a workflow, and that workflow is asked whether it actually BRANCHES on setupKind. A line
+// seeded from a deal title ("New business — Acme") is a setup and does not say so; a firm whose
+// setup service is called something else would never see the control. Both are why this is not a
+// test of the line's text.
 {
-  const m = html.match(/const _qcNeedsShape9 = (\(nm\) => [^\n]+);/);
-  assert.ok(m, "_qcNeedsShape9 is gone");
-  const needs = new Function(`return ${m![1]}`)() as (n: string) => boolean;
+  const m = html.match(/const _qcNeedsShape9 = (\(nm\) => \{[\s\S]*?\n    \});/);
+  assert.ok(m, "_qcNeedsShape9 is gone or is no longer a function body");
+  // The catalogue it reads, rebuilt here so the gate can be exercised against a fake one.
+  const build = new Function("state", `
+    const _qcShapeSvcs9 = (() => {
+      const tpls9 = state.wfTemplates || [];
+      const branchy9 = new Set(tpls9.filter(t9 => {
+        const ns9 = (t9 && t9.graph && Array.isArray(t9.graph.nodes)) ? t9.graph.nodes : [];
+        return ns9.some(n9 => Array.isArray(n9 && n9.config && n9.config.branches)
+          && n9.config.branches.some(b9 => b9 && b9.var === 'setupKind'));
+      }).map(t9 => t9.id));
+      return (state.serviceItemsData || [])
+        .filter(s9 => s9 && s9.workflowId && branchy9.has(s9.workflowId))
+        .map(s9 => String(s9.name || '').trim().toLowerCase())
+        .filter(Boolean);
+    })();
+    return ${m![1]};
+  `);
+  const branching = { id: "T1", graph: { nodes: [{ id: "d", config: { branches: [{ var: "setupKind", op: "in", value: "service,trading", key: "yes" }] } }] } };
+  const plain = { id: "T2", graph: { nodes: [{ id: "d", config: { branches: [{ var: "somethingElse" }] } }] } };
+  const withCatalogue = build({
+    wfTemplates: [branching, plain],
+    serviceItemsData: [{ name: "Saudi Entity Establishment", workflowId: "T1" }, { name: "Iqama Renewal", workflowId: "T2" }],
+  }) as (n: string) => boolean;
+  assert.ok(withCatalogue("Saudi Entity Establishment"),
+    "a setup service named something unguessable does not offer the shape — the gate is still reading words");
+  assert.ok(withCatalogue("Saudi Entity Establishment — Riyadh"),
+    "the lenient match the server uses to pair a line with a service is gone");
+  assert.ok(!withCatalogue("Iqama Renewal"),
+    "a service whose workflow does not branch on setupKind is offering the shape");
+
+  // …and before the catalogue has loaded, the words still carry it.
+  const empty = build({ wfTemplates: [], serviceItemsData: [] }) as (n: string) => boolean;
   for (const yes of ["Business Setup", "business setup", "Company Setup — Riyadh"]) {
-    assert.ok(needs(yes), `"${yes}" should offer the setup shape`);
+    assert.ok(empty(yes), `"${yes}" should offer the setup shape even before the catalogue loads`);
   }
-  for (const no of ["Professional Fees", "Government Fees", "Iqama Renewal", "Acquisition — India"]) {
-    assert.ok(!needs(no), `"${no}" should NOT offer the setup shape — it is not what sells the setup`);
+  for (const no of ["Professional Fees", "Government Fees", "Iqama Renewal", "New business — Acme"]) {
+    assert.ok(!empty(no), `"${no}" should NOT offer the setup shape — it is not what sells the setup`);
   }
 }
 
 console.log(`composer offers: ${shapes.map(s => `${s[0]} (${s[1]})`).join(", ")}`);
-console.log("PASS: the shape is picked on the setup line, saved, restored on edit, and the server");
-console.log("      prefers it over the guess while still guessing for quotations that have none.");
+console.log("PASS: the shape is offered on the line that sells a setup, saved, restored on edit, and");
+console.log("      the server prefers it over the guess while still guessing where none was picked.");

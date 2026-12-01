@@ -52266,7 +52266,39 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
      * Three, because the firm sells three. Left blank the server still guesses, so a quotation
      * written before this existed is unaffected.
      */
-    const _qcNeedsShape9 = (nm) => /business\s*setup|company\s*setup|company\s*formation\s*package/i.test(String(nm || ''));
+    /**
+     * WHICH LINES OFFER IT — asked of the CATALOGUE, not of the words on the line.
+     *
+     * The first version tested the line's text for "business setup", which is wrong twice over: a
+     * line seeded from a deal title ("New business — Acme") is a setup and does not say so, and a
+     * firm whose setup service is called something else would never see the control at all.
+     *
+     * So: the line is matched to a service, the service names a workflow, and the workflow is
+     * asked whether it actually BRANCHES on setupKind. A structural scan of the branches rather
+     * than a stringify of ten graphs — this runs on every render of an open composer.
+     *
+     * The text test survives as the fallback for the moment before the catalogue has loaded.
+     */
+    const _qcShapeSvcs9 = (() => {
+      const tpls9 = Array.isArray(this.state.wfTemplates) ? this.state.wfTemplates : [];
+      const branchy9 = new Set(tpls9.filter(t9 => {
+        const ns9 = (t9 && t9.graph && Array.isArray(t9.graph.nodes)) ? t9.graph.nodes : [];
+        return ns9.some(n9 => Array.isArray(n9 && n9.config && n9.config.branches)
+          && n9.config.branches.some(b9 => b9 && b9.var === 'setupKind'));
+      }).map(t9 => t9.id));
+      return (Array.isArray(this.state.serviceItemsData) ? this.state.serviceItemsData : [])
+        .filter(s9 => s9 && s9.workflowId && branchy9.has(s9.workflowId))
+        .map(s9 => String(s9.name || '').trim().toLowerCase())
+        .filter(Boolean);
+    })();
+    // The same lenient comparison the server matches a line to a service with — either containing
+    // the other — so "Business Setup — Riyadh" is still the setup service.
+    const _qcNeedsShape9 = (nm) => {
+      const x9 = String(nm || '').trim().toLowerCase();
+      if (!x9) return false;
+      if (_qcShapeSvcs9.some(s9 => x9 === s9 || x9.indexOf(s9) >= 0 || s9.indexOf(x9) >= 0)) return true;
+      return /business\s*setup|company\s*setup/i.test(x9);
+    };
     const QC_SHAPES9 = [
       ['plain', 'Plain', 'A Saudi company. No foreign parent, no shells.'],
       ['service', 'Service', 'A foreign parent is acquired. No shell companies.'],
