@@ -17599,6 +17599,9 @@
                        the box is the record of that decision rather than a place to retype it. A separate element
                        rather than a bound `readonly`, because a mostly-static attribute gets hoisted into a class
                        and stops re-evaluating — the field would lock or unlock at random. -->
+                  <sc-if value="{{ c.showAskNote }}" hint-placeholder-val="{{ false }}">
+                    <div style="font-size:9.5px; color:#A9A6B4; margin-top:4px; line-height:1.4;">{{ c.askNote }}</div>
+                  </sc-if>
                   <sc-if value="{{ c.isLocked }}" hint-placeholder-val="{{ false }}">
                     <div class="fm-inp" style="background:#F3F1F7; color:#4B4757; display:flex; align-items:center; justify-content:space-between; gap:8px;">
                       <span>{{ c.value }}</span>
@@ -42102,6 +42105,16 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           isText: (!c.readOnly || _carriedEmpty9(c)) && !c.options && ['select', 'date', 'money', 'textarea', 'rows', 'files'].indexOf(String(c.type)) < 0,
           isLocked: !!c.readOnly && !_carriedEmpty9(c),
           lockNote: c.fromVar ? 'from an earlier step' : 'not editable here',
+          /**
+           * WHY THIS ONE IS A BOX WHEN IT IS NORMALLY A RECORD.
+           *
+           * A carried field with nothing behind it asks instead of locking, and without a word of
+           * explanation that reads as the earlier answer having gone missing — which is exactly
+           * how it was read. The note says where it normally comes from and why it is not here,
+           * on the screen rather than in somebody's head.
+           */
+          askNote: _carriedEmpty9(c) ? 'Normally carried from an earlier step — this case passed it before the question existed, so type it once here.' : '',
+          showAskNote: !!_carriedEmpty9(c),
           // The engine's own rule, said out loud: required unless the step opted out. A blank one is
           // refused on completion, so the form should say so before the button is pressed.
           req: !(c.required === false || c.optional === true),
