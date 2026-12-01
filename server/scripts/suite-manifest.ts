@@ -300,6 +300,9 @@ export const TOOLS: string[] = [
   "split-setup-shapes",
   // Takes one field off ONE flow — safe only because the shapes have their own templates now.
   "drop-step-field",
+  // Takes a whole step out of ONE flow and rewires what led to it. Refuses while somebody is
+  // standing on it. --apply to write.
+  "drop-step",
   // Moves a case that started before the split onto its own shape's flow, when that flow still
   // has every step the case has touched. --apply to write.
   "move-runs-to-shape",
