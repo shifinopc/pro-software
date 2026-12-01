@@ -332,6 +332,8 @@ export const TOOLS: string[] = [
   "reword-gcc-stages",
   // Shape 12's CR request asks what the CR application asks for. --apply to write.
   "gcc-cr-fields",
+  // The national address document, beside the address, on every flow that asks. --apply to write.
+  "add-address-doc",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
