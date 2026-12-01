@@ -315,6 +315,8 @@ export const TOOLS: string[] = [
   // Adds a payment stage to a quotation already sent — for the ones written before the guard.
   // --apply to write.
   "add-quotation-stage",
+  // Shape 12 — a setup held by a GCC national. --apply to write.
+  "add-gcc-shape",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",

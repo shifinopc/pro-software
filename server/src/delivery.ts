@@ -83,6 +83,10 @@ const SHAPES = [
   "pr_both_client",
   "pr_parent_client_shells_by_us",
   "pr_shells_client_parent_by_us",
+  // Held by a GCC national, who is treated as a Saudi owner and can own the company outright.
+  // ONE shape for the service and the trading company: with no parent and no shells to arrange,
+  // the two are the same work.
+  "gcc_holder",
 ];
 
 export async function startDeliveryForQuotation(quotationId: string, opts: { actor?: string } = {}): Promise<DeliveryResult> {
