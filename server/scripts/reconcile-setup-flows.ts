@@ -31,13 +31,13 @@ const OFF_PARTNERS: Record<string, string> = {
  * …except where the firm is BUYING the parent and agrees the target when the structure is: there
  * it is named up front, and the ownership step confirms it against the registration.
  */
-const PARENT_ON_PARTNERS = new Set(["client_shells_parent_by_us", "pr_shells_client_parent_by_us"]);
+const PARENT_ON_PARTNERS = new Set(["client_shells_parent_by_us", "pr_shells_client_parent_by_us", "pr_both_by_us"]);
 /**
  * And shapes with no parent at all. A Premium Residency holder can own the company outright, so
  * the service shape has nothing to name — adding the field back would be this script "fixing" a
  * flow into asking for a company that does not exist.
  */
-const NO_PARENT = new Set(["pr_service"]);
+const NO_PARENT = new Set(["pr_service", "pr_both_by_us"]);
 
 const templates = await prisma.workflowTemplate.findMany({
   where: { OR: [{ setupShape: { not: null } }, { name: "Business Setup" }], retired: false },

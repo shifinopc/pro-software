@@ -306,6 +306,9 @@ export const TOOLS: string[] = [
   // Carries a block of fields from one flow to another, settings and all — eleven flows means the
   // bill comes due the first time something belongs on five of them. --apply to write.
   "copy-fields-between-flows",
+  // Moves a block of fields between two steps of one flow — order is usually the whole point.
+  // --apply to write.
+  "move-step-fields",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
