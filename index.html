@@ -17646,6 +17646,11 @@
                             <sc-if value="{{ cl.isDate }}" hint-placeholder-val="{{ false }}">
                               <input type="date" sc-camel-default-value="{{ cl.value }}" data-seed-val="{{ cl.value }}" onChange="{{ cl.set }}" class="fm-inp" style="min-width:0;">
                             </sc-if>
+                            <!-- Carried here from an earlier step: the record, shown, not a box
+                                 inviting a second version of the same name. -->
+                            <sc-if value="{{ cl.isHeld }}" hint-placeholder-val="{{ false }}">
+                              <div title="From an earlier step" style="min-width:0; font-size:11px; font-weight:600; color:#4B4757; background:#F4F2F8; border:1px solid #EDEBF2; border-radius:9px; padding:9px 11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ cl.value }}</div>
+                            </sc-if>
                             <sc-if value="{{ cl.isPlain }}" hint-placeholder-val="{{ true }}">
                               <input sc-camel-default-value="{{ cl.value }}" data-seed-val="{{ cl.value }}" onChange="{{ cl.set }}" placeholder="{{ cl.place }}" inputmode="{{ cl.mode }}" class="fm-inp" style="min-width:0;">
                             </sc-if>
@@ -41729,7 +41734,22 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
         const vars9 = (selStep.runVars && typeof selStep.runVars === 'object') ? selStep.runVars : {};
         const out9 = {};
         for (const c9 of (selStep.captures || [])) {
-          if (!c9 || !c9.fromVar) continue;
+          if (!c9 || !c9.var) continue;
+          /**
+           * THE RUN'S OWN ANSWER FOR THIS FIELD, FIRST.
+           *
+           * This seeded only fields declaring `fromVar` — a value carried from ANOTHER question —
+           * and never the field's own. So a table the engine had filled in (the shell companies,
+           * carried from the names given when the structure was agreed) reached the run and
+           * stopped there: the form started empty and asked for them again. A step re-opened
+           * after completion came back blank the same way.
+           *
+           * Copied as it is, not stringified: a table is an array and a document is an object,
+           * and String() on either prints [object Object] into the box.
+           */
+          const own9 = vars9[c9.var];
+          if (own9 != null && !(typeof own9 === 'string' && !own9.trim())) out9[c9.var] = own9;
+          if (!c9.fromVar) continue;
           const v9 = vars9[c9.fromVar];
           if (v9 != null && String(v9).trim()) out9[c9.var] = String(v9);
         }
@@ -42193,7 +42213,20 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
                   // console where that is the smaller control rather than the lazier one.
                   isPick: String(col9.type || '') === 'select' && !_naCell9(col9, r9),
                   isDate: String(col9.type || '') === 'date' && !_naCell9(col9, r9),
-                  isPlain: ['file', 'select', 'date'].indexOf(String(col9.type || '')) < 0 && !_naCell9(col9, r9),
+                  /**
+                   * A CELL THAT WAS CARRIED HERE, not asked for here.
+                   *
+                   * The shell companies are NAMED when the structure is agreed; this step wants
+                   * their papers. The name is the record by the time anybody reaches it, so it is
+                   * shown rather than offered — retyping it is how the two lists come to disagree.
+                   *
+                   * Only while it HAS a value: "+ Add" makes a row with an empty name, and a cell
+                   * nobody can type in on a row somebody just asked for is a dead end. Same rule
+                   * as the carried field above it — show what was given, ask for what was not.
+                   */
+                  isHeld: !!col9.readOnly && !_naCell9(col9, r9) && String((r9 && r9[col9.var]) || '').trim() !== '',
+                  isPlain: ['file', 'select', 'date'].indexOf(String(col9.type || '')) < 0 && !_naCell9(col9, r9)
+                    && !(!!col9.readOnly && String((r9 && r9[col9.var]) || '').trim() !== ''),
                   na: _naCell9(col9, r9),
                   /**
                    * Keyed by capture, ROW and column, so twenty rows of the same table do not

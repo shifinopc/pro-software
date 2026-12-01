@@ -85,7 +85,15 @@ if (pcaps.some(c => c?.var === "parentCompanyName")) {
       shells.showIf = { var: "setupKind", in: HAS_SHELLS };
       changes.push(`shell documents now appear for every shape with shells (${HAS_SHELLS.split(",").length} of them)`);
     }
-    const col = (shells.columns ?? [])[0]?.var ?? "name";
+    // The name column is CARRIED, not asked: the form shows it as the record rather than a box
+    // inviting a second version of the same name. Only while it has one — a row added by hand
+    // still types its own.
+    const first = (shells.columns ?? [])[0];
+    if (first && first.readOnly !== true) {
+      first.readOnly = true;
+      changes.push(`"${first.label}" on the shell table is shown rather than asked for`);
+    }
+    const col = first?.var ?? "name";
     const want = { var: "shellCompanyNames", column: "name", into: String(col) };
     // Field by field, NOT stringified: MySQL stores JSON with its keys sorted, so the object comes
     // back as {column, into, var} however it was written and a string comparison never matches.
