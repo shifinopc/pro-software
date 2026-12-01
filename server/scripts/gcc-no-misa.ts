@@ -74,9 +74,27 @@ const dir = join(import.meta.dirname, "..", "backups");
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, `gcc-holder-before-dropping-misa-${stamp}.json`), JSON.stringify(tpl.graph, null, 1));
 await prisma.workflowTemplate.update({ where: { id: tpl.id }, data: { graph: g as any } });
-const open = await prisma.workflowTask.updateMany({
+/**
+ * A CASE SITTING ON A REMOVED STEP HAS TO BE PUT SOMEWHERE.
+ *
+ * Cancelling its task and stopping there leaves a RUNNING case with nothing open: it shows in
+ * every list, counts as live, and nobody can act on it — which is worse than the step it was
+ * waiting on, because at least that could have been completed. It goes to the step that replaced
+ * it, which is where the flow now continues.
+ */
+const stuck = await prisma.workflowTask.findMany({
   where: { nodeId: { in: GONE }, status: "active", instance: { templateId: tpl.id, status: "running" } },
-  data: { status: "cancelled", completedAt: new Date().toISOString() },
+  select: { id: true, instanceId: true },
 });
-console.log(`\nwritten · ${open.count} open task(s) on a removed step cancelled`);
+if (stuck.length) {
+  await prisma.workflowTask.updateMany({ where: { id: { in: stuck.map(t => t.id) } },
+    data: { status: "cancelled", completedAt: new Date().toISOString() } });
+  const { runFrontier } = await import("../src/workflow.js");
+  for (const id of new Set(stuck.map(t => t.instanceId))) {
+    const inst = await prisma.workflowInstance.findUnique({ where: { id } });
+    if (inst) await runFrontier(inst, g, ["cr_request"]);
+  }
+}
+console.log(`
+written · ${stuck.length} case(s) moved off a removed step and on to the CR request`);
 await prisma.$disconnect();
