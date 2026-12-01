@@ -17288,15 +17288,15 @@
                     <sc-for list="{{ wdEarlierRows }}" as="s" hint-placeholder-count="3">
                       <!-- A finished step opens on to what was recorded on it. The row was its name
                            and its date, which answers who and when and never what. -->
-                      <div onClick="{{ s.toggleAns }}" style="display:flex; align-items:baseline; gap:10px; padding:4px 2px 4px 24px; cursor:{{ s.ansCursor }};">
-                        <span style="font-size:11.5px; color:#57525F; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ s.label }}</span>
+                      <!-- THE RECORD, NOT A LINK TO IT. Behind a per-step toggle this was
+                           seventeen presses to read one case, and the question people bring here
+                           is about the case, not about one step of it. -->
+                      <div style="display:flex; align-items:baseline; gap:10px; padding:7px 2px 2px 24px;">
+                        <span style="font-size:11.5px; font-weight:650; color:#2E2937; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ s.label }}</span>
                         <div style="flex:1;"></div>
-                        <sc-if value="{{ s.hasAns }}" hint-placeholder-val="{{ true }}">
-                          <span style="font-size:10px; font-weight:700; color:#7C00FF; flex-shrink:0;">{{ s.ansToggleLabel }}</span>
-                        </sc-if>
-                        <span style="font-size:10px; color:#A9A6B4; flex-shrink:0; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ s.meta }}</span>
+                        <span style="font-size:10px; color:#A9A6B4; flex-shrink:0; max-width:46%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ s.meta }}</span>
                       </div>
-                      <sc-if value="{{ s.ansOpen }}" hint-placeholder-val="{{ false }}">
+                      <sc-if value="{{ s.hasAns }}" hint-placeholder-val="{{ true }}">
                         <div style="margin:2px 2px 9px 24px; border-left:2px solid #EFEBF7; padding:2px 0 2px 10px;">
                           <sc-for list="{{ s.ansRows }}" as="a" hint-placeholder-count="3">
                             <div style="display:flex; align-items:baseline; gap:8px; padding:3px 0;">
@@ -43267,13 +43267,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
                   if (!txt4.trim()) continue;
                   out4.push({ ansLabel: lab4, ansText: txt4, ansHasFiles: false, ansFiles: [] });
                 }
-                return {
-                  ansRows: out4,
-                  hasAns: out4.length > 0,
-                  ansOpen: this.state.wdOpenStep === n2.id,
-                  ansToggleLabel: this.state.wdOpenStep === n2.id ? 'Hide' : 'View',
-                  toggleAns: () => this.setState({ wdOpenStep: this.state.wdOpenStep === n2.id ? null : n2.id }),
-                };
+                return { ansRows: out4, hasAns: out4.length > 0 };
               })(),
               // Time left on this step's own clock, which is not the case's.
               ...(() => {
@@ -43332,9 +43326,6 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           .filter(s => ['decision', 'split', 'parallel_split', 'join', 'parallel_join', 'start', 'trigger', 'end'].indexOf(s.ntype) < 0)
           .map((s, i, a) => ({
             ...s, notLast: i < a.length - 1,
-            // Only a row with something behind it offers to open: a pointer over a row that does
-            // nothing is a promise the row cannot keep.
-            ansCursor: s.hasAns ? 'pointer' : 'default',
             // Who and when on one line. Both were already here; they cost a second row, an avatar
             // and a bullet to say what fits in six words. A step nobody has reached has neither.
             meta: s.tlFuture ? '' : (s.who && s.who !== '\u2014' ? s.who + ' \u00b7 ' : '') + s.when,
