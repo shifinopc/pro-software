@@ -2087,6 +2087,22 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
     const appliesMap: Record<string, boolean> = {};
     {
       const eff: Record<string, string> = {};
+      /**
+       * A CONDITION MAY NAME AN ANSWER THE RUN HOLDS, not only a field on this step.
+       *
+       * `eff` was built from the step's own captures and nothing else, so `showIf: { var:
+       * "setupKind" }` tested a key that was never in it: empty, every time, for every case. The
+       * shell-company rows on Business Setup were conditioned exactly that way and had therefore
+       * never appeared — not for the trading shape they were written for, not for any shape.
+       *
+       * The setup shape is not a question anybody is asked. It arrives from the quotation when the
+       * case opens and decides what the steps ASK, which is the whole point of it. So the run's own
+       * answers seed the map, and the step's captures override them in declaration order — a field
+       * still counts only while it is itself shown.
+       */
+      for (const [k, v] of Object.entries((inst?.variables ?? {}) as Record<string, any>)) {
+        if (!k.startsWith("_") && (v == null || typeof v !== "object")) eff[k] = String(v ?? "");
+      }
       for (const cap of caps0) {
         if (!cap?.var) continue;
         const cond = cap.showIf;

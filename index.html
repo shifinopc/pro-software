@@ -41896,6 +41896,15 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       const _runCaps9 = [].concat((selStep.captures || []), ...(_chainSteps9.map(st9 => st9.captures || [])));
       const _capVis = (() => {
         const shown = {}, eff = {};
+        // THE RUN'S OWN ANSWERS FIRST — a condition may name one of them rather than a field on
+        // this form. The setup shape decides which questions a Business Setup step asks and is not
+        // itself a question, so with the map built from the form alone it read as empty and the
+        // fields it governs never appeared. The captures below override it in declaration order.
+        const _runVars9 = (selStep.runVars && typeof selStep.runVars === 'object') ? selStep.runVars : {};
+        for (const k9 in _runVars9) {
+          const v9 = _runVars9[k9];
+          if (k9.charAt(0) !== '_' && (v9 == null || typeof v9 !== 'object')) eff[k9] = v9 == null ? '' : String(v9);
+        }
         for (const c of _runCaps9) {
           if (!c || !c.var) continue;
           const cond = c.showIf;
