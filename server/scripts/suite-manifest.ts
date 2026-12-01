@@ -237,6 +237,12 @@ export const QUARANTINE: { name: string; why: string }[] = [
 /** Not checks — they take arguments and do work. They print usage and exit non-zero forever. */
 export const TOOLS: string[] = [
   "build-business-setup",
+  // Patches the installed Business Setup template with the trade name reservation clock.
+  // Idempotent, --apply to write; the shape it replaces goes to server/backups as a file.
+  "add-reservation-clock",
+  // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
+  // Workflow Builder as second copies of the workflow they were a backup of.
+  "archive-backup-templates",
   "schema-drift-check",
   "fix-duplicate-renewal-runs",
   // Retires the duplicate Company Acquisition workflow and, with --undo, puts it back. A one-off
