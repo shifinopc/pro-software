@@ -478,6 +478,28 @@ function workCertifiedBy(g: Graph, approvalNodeId: string): string[] {
  * attachments, each with the officer's own note saying what it is, for the pile of papers a deal
  * brings that no checklist could have been written for in advance.
  */
+/**
+ * ONE VARIABLE, OR ONE CELL OF A TABLE: `gccHolders.0.idNumber`.
+ *
+ * A carried field reads the answer an earlier step gave. That was always a whole variable, which
+ * is right while the thing carried is a single value — the approved trade name, the reservation
+ * ID. It stops being right the moment the earlier step records a TABLE: the GCC holders are rows,
+ * and the CR application asks for one of them by name and ID.
+ *
+ * Retyping them is the alternative, and a name retyped is a name that can differ from the one on
+ * the card attached three steps earlier — which is exactly the kind of difference a registrar
+ * finds and the firm does not.
+ */
+export function readVarPath(vars: Record<string, any> | null | undefined, path: string): any {
+  if (!vars) return undefined;
+  if (!path.includes(".")) return vars[path];
+  let at: any = vars;
+  for (const part of path.split(".")) {
+    if (at == null) return undefined;
+    at = Array.isArray(at) ? at[Number(part)] : at[part];
+  }
+  return at;
+}
 export const ROWS = "rows";
 export const FILES = "files";
 
@@ -2082,6 +2104,10 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
     const writeThrough: Record<string, any> = {};
     for (const cap of caps0) {
       if (!cap?.var || !cap.readOnly || !cap.fromVar) continue;
+      // A path reaches INTO a table — and nothing writes back into one from here. The row is the
+      // earlier step's answer; a later step quietly editing one cell of it is how two screens come
+      // to disagree about who the holder is.
+      if (String(cap.fromVar).includes(".")) continue;
       const held0 = (inst?.variables as any)?.[String(cap.fromVar)];
       const given = supplied[String(cap.var)];
       if ((held0 === undefined || held0 === null || String(held0).trim() === "")
@@ -2091,7 +2117,7 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
     }
     for (const cap of caps0) {
       if (!cap?.var || !cap.readOnly || !cap.fromVar) continue;
-      const held = (inst?.variables as any)?.[String(cap.fromVar)];
+      const held = readVarPath(inst?.variables as any, String(cap.fromVar));
       if (held !== undefined && held !== null && String(held).trim() !== "") supplied[String(cap.var)] = held;
     }
     if (foreign.length) {

@@ -330,6 +330,10 @@ export const TOOLS: string[] = [
   // Re-words GCC quotations sold before the shape stopped applying for a MISA licence.
   // --apply to write.
   "reword-gcc-stages",
+  // Shape 12's CR request asks what the CR application asks for. --apply to write.
+  "gcc-cr-fields",
+  // A carried field can read one cell of a table, and never throws.
+  "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",

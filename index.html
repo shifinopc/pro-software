@@ -41753,7 +41753,15 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           const own9 = vars9[c9.var];
           if (own9 != null && !(typeof own9 === 'string' && !own9.trim())) out9[c9.var] = own9;
           if (!c9.fromVar) continue;
-          const v9 = vars9[c9.fromVar];
+          /**
+           * A PATH REACHES INTO A TABLE: `gccHolders.0.idNumber`.
+           *
+           * What a carried field reads was always a whole variable, which is right until the
+           * earlier step records rows — the GCC holders are a table, and the CR application asks
+           * for one of them by name and ID. The server resolves the same path the same way.
+           */
+          const v9 = String(c9.fromVar).split('.').reduce((at9, part9) =>
+            (at9 == null ? undefined : (Array.isArray(at9) ? at9[Number(part9)] : at9[part9])), vars9);
           if (v9 != null && String(v9).trim()) out9[c9.var] = String(v9);
         }
         return out9;
