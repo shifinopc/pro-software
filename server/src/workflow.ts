@@ -4348,7 +4348,20 @@ R.post("/tasks/:id/reassign", requireAuth, requireStaff, async (req, res) => {
  */
 const sheetFields = (task: any) =>
   (Array.isArray(task?.captures) ? task.captures : [])
-    .filter((c: any) => c && c.var && String(c.type) !== "files" && String(c.type) !== "rows");
+    /**
+     * `internal: true` — OUR ANSWER, NOT THEIRS.
+     *
+     * The sheet is the page a client fills in, and a step mixes their answers with ours: the MISA
+     * step asks the client for the capital and the activities, and asks US for the request number
+     * we were given and the portal credentials we created. Sent out, those read as questions the
+     * client cannot answer, and the portal password reads as a question they should never be
+     * asked. The field stays on the step and in the drawer; it just does not travel.
+     *
+     * Applied in BOTH directions, because this is the one list the export and the import share:
+     * a field that cannot go out must not be readable back in from a sheet somebody edited.
+     */
+    .filter((c: any) => c && c.var && c.internal !== true
+      && String(c.type) !== "files" && String(c.type) !== "rows");
 
 export async function buildStepSheet(task: any, answers: Record<string, any>, runTitle = "run") {
   {
