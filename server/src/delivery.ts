@@ -61,8 +61,21 @@ export interface DeliveryResult {
   billed: string[];
 }
 
-/** The three shapes the Business Setup workflow branches on. Nothing else is accepted. */
-const SHAPES = ["plain", "service", "trading"];
+/**
+ * The six shapes the Business Setup workflow branches on. Nothing else is accepted.
+ *
+ * Two facts crossed: who provides the parent company, and who provides the shells. The first
+ * three keys are the originals and must not be renamed — they are written on quotations and runs
+ * already made.
+ */
+const SHAPES = [
+  "service",                    // we acquire the parent, no shells
+  "trading",                    // we acquire the parent, we form the shells
+  "plain",                      // the client holds the parent, no shells
+  "client_parent_and_shells",   // the client holds both
+  "client_parent_shells_by_us", // the client holds the parent, we form the shells
+  "client_shells_parent_by_us", // the client holds the shells, we acquire the parent
+];
 
 export async function startDeliveryForQuotation(quotationId: string, opts: { actor?: string } = {}): Promise<DeliveryResult> {
   const empty: DeliveryResult = { started: false, tasks: [], runs: 0, unmatched: [], failures: [], absorbed: [], billed: [] };
@@ -136,8 +149,12 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
   if (SHAPES.includes(String(q.setupShape ?? ""))) {
     const branching = new Set(
       (await prisma.workflowTemplate.findMany({ where: { retired: false }, select: { id: true, graph: true } }))
+        // A workflow TURNS ON the shape either by BRANCHING on it or by showing a field only for
+        // some of its values. Branches alone stopped being enough the day every shape started
+        // running the partners step: the decision went, and with it the only branch.
         .filter(t => ((t.graph as any)?.nodes ?? []).some((n: any) =>
-          Array.isArray(n?.config?.branches) && n.config.branches.some((b: any) => b?.var === "setupKind")))
+          (Array.isArray(n?.config?.branches) && n.config.branches.some((b: any) => b?.var === "setupKind"))
+          || (Array.isArray(n?.config?.captures) && n.config.captures.some((c: any) => c?.showIf?.var === "setupKind"))))
         .map(t => t.id),
     );
     const setupSvc = services.find(s2 => s2.workflowId && branching.has(s2.workflowId)) ?? null;
@@ -312,11 +329,9 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
                * sold a formation. A step can then ask for the shells only when there are some.
                */
               // THREE SHAPES, AND ONLY THREE — the firm sells no others:
-              //   plain    · client-owned parent: a service company arriving with its own parent,
-              //              so nothing is acquired and Partners and documents is skipped
-              //   service  · acquisition only: a service company whose parent the firm buys
-              //   trading  · formation and acquisition: the parent is bought AND shell companies
-              //              are formed, which is the only shape with shells
+              // SIX SHAPES — see SHAPES above. The derivation below can only ever produce three
+              // of them, which is correct: it exists for quotations written before the picker,
+              // and those predate the other three entirely.
               // Always written, including "plain", because a case with no value is a case the
               // steps cannot tell apart from one that started before any of this existed.
               //

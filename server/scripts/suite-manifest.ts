@@ -240,6 +240,9 @@ export const TOOLS: string[] = [
   // Patches the installed Business Setup template with the trade name reservation clock.
   // Idempotent, --apply to write; the shape it replaces goes to server/backups as a file.
   "add-reservation-clock",
+  // Teaches the installed Business Setup template the six setup shapes: every shape runs the
+  // partners step, and the two shell fields follow who provides the shells. --apply to write.
+  "add-setup-shapes",
   // Turns leftover "— before …" backup TEMPLATE ROWS into files. They were showing up in the
   // Workflow Builder as second copies of the workflow they were a backup of.
   "archive-backup-templates",

@@ -42,7 +42,7 @@ const schema = readFileSync(join(root, "server", "prisma", "schema.prisma"), "ut
   assert.ok(block.includes("q.setupShape"), "setupKind ignores the shape chosen on the quotation");
   assert.ok(/formation/i.test(block),
     "the fallback guess is gone — quotations written before the picker would lose their shape entirely");
-  assert.ok(/const SHAPES = \["plain", "service", "trading"\]/.test(delivery),
+  assert.ok(/const SHAPES = \[/.test(delivery),
     "the server's accept-list is gone, so any word typed into the column would be passed to the case");
   assert.ok(!/setupShape: String\(it\?\.setupShape/.test(delivery),
     "a line still carries a shape of its own — two places to set one fact is one place to get it wrong");
@@ -56,8 +56,20 @@ const shapes = (() => {
 })();
 {
   const keys = shapes.map(s => s[0]);
-  assert.deepEqual([...keys].sort(), ["plain", "service", "trading"],
-    `the composer offers ${JSON.stringify(keys)}; the workflow branches on plain/service/trading`);
+  // Two facts crossed — who provides the parent, who provides the shells — and the firm sells
+  // every combination. The first three keys are the originals and must not be renamed: they are
+  // written on quotations and runs already made.
+  assert.deepEqual([...keys].sort(), [
+    "client_parent_and_shells", "client_parent_shells_by_us", "client_shells_parent_by_us",
+    "plain", "service", "trading",
+  ], `the composer offers ${JSON.stringify(keys)}`);
+  const SERVER_SHAPES = (() => {
+    const m = delivery.match(/const SHAPES = \[([\s\S]*?)\];/);
+    assert.ok(m, "the server's accept-list is gone");
+    return [...m![1].matchAll(/"([a-z_]+)"/g)].map(x => x[1]);
+  })();
+  assert.deepEqual([...SERVER_SHAPES].sort(), [...keys].sort(),
+    `the server accepts ${JSON.stringify(SERVER_SHAPES)} and the composer offers ${JSON.stringify(keys)} — a pick the server refuses is silently ignored`);
   for (const [k, label, desc] of shapes) {
     assert.equal(k, k.toLowerCase(), `"${k}" is not lower case — the server compares it as typed`);
     assert.ok(label && desc, `"${k}" has no label or no explanation, so the officer is choosing a word`);
@@ -76,9 +88,14 @@ const shapes = (() => {
     "a shape on the quotation no longer makes it sell a setup, so a quotation that names no service would open no case");
   const at = delivery.indexOf("A SHAPE ON THE QUOTATION IS THE QUOTATION SAYING IT SELLS A SETUP");
   assert.ok(at > 0, "the explanation went with it");
-  const block = delivery.slice(at, at + 2000);
+  const block = delivery.slice(at, at + 3200);
   assert.ok(block.includes('b?.var === "setupKind"'),
-    "the setup service is no longer found by asking which workflow branches on setupKind — a firm whose service is named something else would be missed");
+    "the setup service is no longer found by asking which workflow uses setupKind — a firm whose service is named something else would be missed");
+  // AND by capture conditions, not only branches. Every shape runs the partners step now, so the
+  // decision that branched on setupKind is gone: a workflow that only SHOWS fields by shape would
+  // otherwise be invisible to this, and no quotation would ever open a case.
+  assert.ok(block.includes('c?.showIf?.var === "setupKind"'),
+    "the setup workflow is identified by branches alone — the template branches nowhere on setupKind now");
   assert.ok(/lines\.unshift\(\{ name: setupSvc\.name/.test(block),
     "the setup service is never added to the lines, so nothing opens the case");
   assert.ok(/matchService\(l\.name, services\)\?\.id === setupSvc\.id/.test(block),
@@ -127,8 +144,13 @@ const shapes = (() => {
     "a fresh quotation would inherit the last deal's product and demand a shape for nothing");
   assert.ok(/if \(_qcShapeRequired9\(\) && !String\(this\.state\.qcShape \|\| ''\)\.trim\(\)\)/.test(html),
     "Save does not refuse a setup quotation with no shape — the marker would be decoration");
-  assert.ok(/b9\.var === 'setupKind'/.test(html.slice(html.indexOf("_qcShapeRequired9 = "), html.indexOf("_qcShapeRequired9 = ") + 1600)),
-    "the requirement no longer asks which workflow branches on setupKind, so it is matching words again");
+  {
+    const scan = html.slice(html.indexOf("_qcShapeRequired9 = "), html.indexOf("_qcShapeRequired9 = ") + 2400);
+    assert.ok(/b9\.var === 'setupKind'/.test(scan),
+      "the requirement no longer asks which workflow uses setupKind, so it is matching words again");
+    assert.ok(/showIf\.var === 'setupKind'/.test(scan),
+      "the requirement looks at BRANCHES only — the template branches nowhere on setupKind now, so it would never fire");
+  }
   assert.ok(/\{\{ qcShapeRequired \}\}/.test(html), "nothing on screen says the field is required");
 
   // Saved, and still there when the quotation is reopened.

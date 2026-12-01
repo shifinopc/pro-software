@@ -52277,32 +52277,40 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
      * written before this existed is unaffected.
      */
     /**
-     * THE THREE SETUPS THE FIRM SELLS, in the firm's own words.
+     * THE SIX SETUPS THE FIRM SELLS, in the firm's own words.
      *
-     * The keys are what the Business Setup workflow branches on and must not change; the names are
-     * what the officer reads. The first version named them Plain / Service / Trading after the
-     * keys, and described `plain` as "a Saudi company, no foreign parent" — which is not what that
-     * branch means. It means the client ALREADY HOLDS the parent, so there is nothing to acquire:
-     * the same service company, arriving with its own parent rather than one the firm buys.
+     * Two facts crossed, and the firm sells every combination: who provides the PARENT company
+     * (the firm acquires one, or the client already holds one) and who provides the SHELL
+     * companies (none at all for a service company, the client's own, or formed by the firm).
      *
-     *   plain    no acquisition, no formation  → Partners and documents is skipped entirely
-     *   service  acquisition                   → Partners and documents runs
-     *   trading  acquisition + formation       → and the shell-company fields appear on it
+     *   key                          parent          shells
+     *   service                      we acquire      none
+     *   trading                      we acquire      we form
+     *   plain                        client's own    none
+     *   client_parent_and_shells     client's own    client's own
+     *   client_parent_shells_by_us   client's own    we form
+     *   client_shells_parent_by_us   we acquire      client's own
+     *
+     * The first three keys are the originals and must not be renamed: they are written on every
+     * quotation and every run already made. The names are what the officer reads; `plain` in
+     * particular does NOT mean "a Saudi company with no foreign parent", which is how it was
+     * first described — it means the client already holds the parent, so nothing is acquired.
      */
-    /**
-     * IS THIS QUOTATION'S DEAL FOR A COMPANY SETUP?
-     *
-     * Asked of the DEAL'S PRODUCT, which is the deal's own answer to "what kind of work is this",
-     * rather than of the words somebody typed into a line — a quotation opened from a deal is
-     * titled "New business — Acme" and says nothing about setups.
-     *
-     * The product is paired with the catalogue the same lenient way the server pairs a line with a
-     * service: the product "Business Setup" and the service "Business Setup" are the same thing
-     * said in two lists. The service that matters is the one whose workflow actually BRANCHES on
-     * setupKind, so a firm whose service is named something else is still covered, and a
-     * structural scan of the branches rather than a stringify of ten graphs keeps this cheap
-     * enough to run on every render of an open composer.
-     */
+    const QC_SHAPES9 = [
+      ['service', 'Business setup with acquisition only',
+       'A service company whose parent company the firm acquires.'],
+      ['trading', 'Business setup with company formation and acquisition',
+       'A trading company: the firm acquires the parent and forms the shell companies.'],
+      ['plain', 'Business setup with client-owned parent company',
+       'A service company whose client already holds the parent — nothing is acquired.'],
+      ['client_parent_and_shells', 'Business setup with client-owned parent company and shell company',
+       'A trading company whose client already holds both the parent and the shells.'],
+      ['client_parent_shells_by_us', 'Business setup with client-owned parent company, shell company by us',
+       'A trading company: the client holds the parent and the firm forms the shells.'],
+      ['client_shells_parent_by_us', 'Business setup with client shell company, parent company by us',
+       'A trading company: the client holds the shells and the firm acquires the parent.'],
+    ];
+
     const _qcShapeRequired9 = () => {
       const pid9 = this.state.qcDealProductId;
       if (!pid9) return false;
@@ -52310,10 +52318,17 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       const pname9 = String((prods9.find(x9 => x9.id === pid9) || {}).name || '').trim().toLowerCase();
       if (!pname9) return false;
       const tpls9 = Array.isArray(this.state.wfTemplates) ? this.state.wfTemplates : [];
+      // A workflow TURNS ON the shape either by branching on it or by showing a field only for
+      // some of its values. Looking only at branches was right until the decision that skipped
+      // the partners step was removed — every shape runs it now — and that left the setup
+      // workflow identifiable by nothing at all.
       const branchy9 = new Set(tpls9.filter(t9 => {
         const ns9 = (t9 && t9.graph && Array.isArray(t9.graph.nodes)) ? t9.graph.nodes : [];
-        return ns9.some(n9 => Array.isArray(n9 && n9.config && n9.config.branches)
-          && n9.config.branches.some(b9 => b9 && b9.var === 'setupKind'));
+        return ns9.some(n9 => {
+          const c9 = (n9 && n9.config) || {};
+          return (Array.isArray(c9.branches) && c9.branches.some(b9 => b9 && b9.var === 'setupKind'))
+            || (Array.isArray(c9.captures) && c9.captures.some(x9 => x9 && x9.showIf && x9.showIf.var === 'setupKind'));
+        });
       }).map(t9 => t9.id));
       return (Array.isArray(this.state.serviceItemsData) ? this.state.serviceItemsData : [])
         .filter(s9 => s9 && s9.workflowId && branchy9.has(s9.workflowId))
@@ -52323,14 +52338,6 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
         });
     };
 
-    const QC_SHAPES9 = [
-      ['service', 'Business setup with acquisition only',
-       'A service company whose parent company the firm acquires.'],
-      ['trading', 'Business setup with company formation and acquisition',
-       'A trading company: the parent is acquired and shell companies are formed.'],
-      ['plain', 'Business setup with client-owned parent company',
-       'A service company whose client already holds the parent — nothing is acquired.'],
-    ];
     const ACQ_COUNTRY_SEED9 = ['India', 'Oman', 'UK', 'UAE', 'Bahrain', 'Pakistan', 'USA', 'Canada'];
     const _acqCountries9 = (() => {
       const saved9 = this.state.acqCountryData && Array.isArray(this.state.acqCountryData.items)
