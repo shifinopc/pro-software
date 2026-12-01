@@ -38,16 +38,24 @@ const g: any = inst.template?.graph ?? {};
 const target = (g.nodes ?? []).find((n: any) => n.id === TO);
 if (!target) { console.error(`"${inst.template?.name}" has no step "${TO}".`); process.exit(1); }
 
+/**
+ * A RUNNING CASE WITH NO OPEN TASK IS STRANDED, and moving it is the whole point.
+ *
+ * This used to refuse, on the reasoning that a case with nothing open had nothing to rewind. But
+ * the only way a RUNNING case has no open task is that something cancelled the one it had — a
+ * step removed from under it, say — and refusing left it sitting in a list, counted as live, with
+ * nobody able to touch it. Finished cases are already excluded: the lookup asks for running ones.
+ */
 const open = await prisma.workflowTask.findMany({ where: { instanceId: inst.id, status: "active" } });
-if (!open.length) { console.error(`"${inst.title}" has no open task — nothing to rewind.`); process.exit(1); }
 
 console.log(`"${inst.title}" — ${inst.template?.name}\n`);
+if (!open.length) console.log("  (nothing open — this case is stranded)");
 for (const t of open) console.log(`  × ${t.nodeId} (${(g.nodes ?? []).find((n: any) => n.id === t.nodeId)?.label ?? t.nodeId}) — cancelled`);
 console.log(`  → "${target.label}"`);
 
 if (!APPLY) { console.log("\ndry run — nothing written. Add --apply.\n"); process.exit(0); }
 
-await prisma.workflowTask.updateMany({
+if (open.length) await prisma.workflowTask.updateMany({
   where: { id: { in: open.map(t => t.id) } },
   data: { status: "cancelled", completedAt: new Date().toISOString() },
 });
