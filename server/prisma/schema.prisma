@@ -2641,6 +2641,17 @@ model Quotation {
   /// signing, 30% on the MISA licence, 20% on the CR") and there was nowhere to record that, so the
   /// schedule lived only in whatever Word file somebody edited by hand.
   milestones    Json?
+  /// WHICH SHAPE OF COMPANY SETUP THIS QUOTATION SELLS, and so which steps its case runs.
+  ///
+  /// plain   - a Saudi company: no foreign parent, no shells
+  /// service - a foreign parent is acquired
+  /// trading - a foreign parent over shell companies
+  ///
+  /// On the quotation rather than on a line, because a line is what the client is CHARGED for: a
+  /// setup is commonly quoted as professional fees and government fees and nothing that names the
+  /// work at all. Null means nobody chose, and the server falls back to reading the other lines
+  /// for a formation, which is what it did before this existed.
+  setupShape    String?
 
   @@index([companyId])
   @@index([status])

@@ -61,6 +61,9 @@ export interface DeliveryResult {
   billed: string[];
 }
 
+/** The three shapes the Business Setup workflow branches on. Nothing else is accepted. */
+const SHAPES = ["plain", "service", "trading"];
+
 export async function startDeliveryForQuotation(quotationId: string, opts: { actor?: string } = {}): Promise<DeliveryResult> {
   const empty: DeliveryResult = { started: false, tasks: [], runs: 0, unmatched: [], failures: [], absorbed: [], billed: [] };
   const q = await prisma.quotation.findUnique({ where: { id: quotationId } });
@@ -84,19 +87,14 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
   // company is being bought or incorporated IN, which decides nearly everything about the work —
   // and until now it was agreed on the quotation and then written down nowhere the officer doing
   // the job could read it.
-  // `setupShape` rides along the same way, on the line that sells the setup: it is the officer
-  // SAYING which shape was sold rather than the derivation below guessing it from the words on the
-  // other lines. Blank on everything else, and blank on a quotation written before the picker
-  // existed — which is why the guess is kept as the fallback.
-  const lines: { name: string; units: number; country: string; kind: string; setupShape: string }[] = items.length
+  const lines: { name: string; units: number; country: string; kind: string }[] = items.length
     ? items.map((it: any) => ({
         name: String(it?.name ?? "").trim(),
         units: Number(it?.units) > 0 ? Number(it.units) : 1,
         country: String(it?.country ?? "").trim(),
         kind: String(it?.kind ?? "").trim().toLowerCase(),
-        setupShape: String(it?.setupShape ?? "").trim().toLowerCase(),
       })).filter(l => l.name)
-    : (q.service ? [{ name: String(q.service).trim(), units: 1, country: "", kind: "", setupShape: "" }] : []);
+    : (q.service ? [{ name: String(q.service).trim(), units: 1, country: "", kind: "" }] : []);
 
   const services = await prisma.serviceItem.findMany({
     select: { id: true, name: true, sla: true, time: true, docType: true, workflowId: true },
@@ -118,7 +116,7 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
    */
   const sold = q.serviceItemId ? services.find(s2 => s2.id === q.serviceItemId) ?? null : null;
   if (sold && !lines.some(l => matchService(l.name, services)?.id === sold.id)) {
-    lines.unshift({ name: sold.name, units: 1, country: "", kind: "service", setupShape: "" });
+    lines.unshift({ name: sold.name, units: 1, country: "", kind: "service" });
   }
   if (!lines.length) return { ...empty, reason: "That quotation has no line items to deliver" };
 
@@ -290,11 +288,15 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
               // steps cannot tell apart from one that started before any of this existed.
               //
               // CHOSEN ON THE QUOTATION WHERE SOMEBODY CHOSE IT. The derivation below reads the
-              // OTHER lines for the word "formation", which was the best available answer while
-              // nothing on the quotation said the shape outright. It is still the answer for every
-              // quotation written before the picker existed, and for one where nobody picked.
-              setupKind: ["plain", "service", "trading"].includes(line.setupShape)
-                ? line.setupShape
+              // lines for the word "formation", which was the best available answer while nothing
+              // said the shape outright. It is still the answer for every quotation written before
+              // the picker existed, and for one where nobody picked.
+              //
+              // On the QUOTATION, not on a line: a setup is commonly quoted as professional fees
+              // and government fees and nothing that names the work, so there is frequently no
+              // line to hang the answer on.
+              setupKind: SHAPES.includes(String(q.setupShape ?? ""))
+                ? String(q.setupShape)
                 : (!parts.length ? "plain" : (parts.some(x => /formation/i.test(x)) ? "trading" : "service")),
             },
             // `engineVariables`, NOT `variables`: callerVariables() drops every key beginning with
