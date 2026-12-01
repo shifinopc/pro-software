@@ -81,6 +81,8 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
   const existing = await prisma.task.count({ where: { quotationId: q.id } });
   if (existing > 0) return { ...empty, reason: `Delivery already started (${existing} task${existing === 1 ? "" : "s"})` };
 
+  // Notes raised before `out` exists, folded into it below.
+  const out0: string[] = [];
   const items = Array.isArray(q.items) ? (q.items as any[]) : [];
   // A quotation written as a single service with no line breakdown still deserves its task.
   // `country` rides along with the line. On an acquisition or a formation it is the country the
@@ -118,9 +120,38 @@ export async function startDeliveryForQuotation(quotationId: string, opts: { act
   if (sold && !lines.some(l => matchService(l.name, services)?.id === sold.id)) {
     lines.unshift({ name: sold.name, units: 1, country: "", kind: "service" });
   }
+
+  /**
+   * A SHAPE ON THE QUOTATION IS THE QUOTATION SAYING IT SELLS A SETUP.
+   *
+   * The officer picks Plain, Service or Trading. If nothing on the quotation also NAMES the setup
+   * service, the pick would have decided the steps of a case that never opened — a quotation
+   * written from a deal is titled "New business — Acme" and is charged as professional fees and
+   * government fees, so commonly nothing names it.
+   *
+   * Which service that is comes from the catalogue, not from a name typed here: the service whose
+   * workflow actually branches on `setupKind`. A firm whose setup service is called something else
+   * is still selling a setup, and this is the same question the composer asks to offer the choice.
+   */
+  if (SHAPES.includes(String(q.setupShape ?? ""))) {
+    const branching = new Set(
+      (await prisma.workflowTemplate.findMany({ where: { retired: false }, select: { id: true, graph: true } }))
+        .filter(t => ((t.graph as any)?.nodes ?? []).some((n: any) =>
+          Array.isArray(n?.config?.branches) && n.config.branches.some((b: any) => b?.var === "setupKind")))
+        .map(t => t.id),
+    );
+    const setupSvc = services.find(s2 => s2.workflowId && branching.has(s2.workflowId)) ?? null;
+    if (!setupSvc) {
+      // Said rather than swallowed: the quotation sold a shape and the catalogue has nothing to
+      // deliver it with, which is a configuration problem somebody has to see.
+      out0.push(`a ${q.setupShape} setup was sold, but no service in the catalogue runs a workflow that branches on it`);
+    } else if (!lines.some(l => matchService(l.name, services)?.id === setupSvc.id)) {
+      lines.unshift({ name: setupSvc.name, units: 1, country: "", kind: "service" });
+    }
+  }
   if (!lines.length) return { ...empty, reason: "That quotation has no line items to deliver" };
 
-  const out: DeliveryResult = { started: true, tasks: [], runs: 0, unmatched: [], failures: [], absorbed: [], billed: [] };
+  const out: DeliveryResult = { started: true, tasks: [], runs: 0, unmatched: [], failures: [...out0], absorbed: [], billed: [] };
 
   // WORK A SISTER LINE ALREADY CONTAINS.
   //

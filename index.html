@@ -12660,28 +12660,33 @@
                  scroll past. It is here rather than on a line because a setup is commonly quoted
                  as professional fees and government fees and nothing that names the work — there
                  is frequently no line to put it on. It decides which steps the case runs. -->
-            <sc-if value="{{ qcShapeShow }}" hint-placeholder-val="{{ false }}">
-              <div data-dd style="margin-top:12px;">
-                <div style="font-size:9px; font-weight:700; color:#A9A6B4;">SETUP SHAPE</div>
-                <div style="position:relative; margin-top:5px;">
-                  <div onClick="{{ qcShapeToggle }}" style="display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #DDD9E6; border-radius:9px; padding:8px 10px; font-size:11px; font-weight:600; color:{{ qcShapeFg }}; background:#FCFBFE; cursor:pointer;" style-hover="border-color:#7C00FF;">
-                    <span>{{ qcShapeLabel }}</span>
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#A9A6B4" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
-                  </div>
-                  <sc-if value="{{ qcShapeOpen }}" hint-placeholder-val="{{ false }}">
-                    <div data-dd class="qc-dd" style="min-width:250px;">
-                      <sc-for list="{{ qcShapeOpts }}" as="sh" hint-placeholder-count="3">
-                        <div onClick="{{ sh.pick }}" class="fm-opt" style="display:block; font-weight:{{ sh.weight }}; color:{{ sh.color }};">
-                          <span>{{ sh.label }}</span>
-                          <span style="display:block; font-weight:500; font-size:9.5px; color:#8C8899; margin-top:1px;">{{ sh.desc }}</span>
-                        </div>
-                      </sc-for>
-                    </div>
-                  </sc-if>
+            <!-- THE SHAPE OF THE SETUP.
+
+                 Always offered, with "Not a company setup" first: a quotation opened from a deal
+                 is titled "New business — Acme" and names no service, so a control that appeared
+                 only for something already recognisable as a setup was missing whenever anybody
+                 needed it. Choosing a shape is how the quotation says what it sells, and it
+                 decides which steps the case runs. -->
+            <div data-dd style="margin-top:12px;">
+              <div style="font-size:9px; font-weight:700; color:#A9A6B4;">SETUP SHAPE</div>
+              <div style="position:relative; margin-top:5px;">
+                <div onClick="{{ qcShapeToggle }}" style="display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #DDD9E6; border-radius:9px; padding:8px 10px; font-size:11px; font-weight:600; color:{{ qcShapeFg }}; background:#FCFBFE; cursor:pointer;" style-hover="border-color:#7C00FF;">
+                  <span>{{ qcShapeLabel }}</span>
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#A9A6B4" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
                 </div>
-                <div style="font-size:9.5px; color:#8C8899; margin-top:4px;">{{ qcShapeDesc }}</div>
+                <sc-if value="{{ qcShapeOpen }}" hint-placeholder-val="{{ false }}">
+                  <div data-dd class="qc-dd" style="min-width:250px;">
+                    <sc-for list="{{ qcShapeOpts }}" as="sh" hint-placeholder-count="4">
+                      <div onClick="{{ sh.pick }}" class="fm-opt" style="display:block; font-weight:{{ sh.weight }}; color:{{ sh.color }};">
+                        <span>{{ sh.label }}</span>
+                        <span style="display:block; font-weight:500; font-size:9.5px; color:#8C8899; margin-top:1px;">{{ sh.desc }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </sc-if>
               </div>
-            </sc-if>
+              <div style="font-size:9.5px; color:#8C8899; margin-top:4px;">{{ qcShapeDesc }}</div>
+            </div>
             <!-- WHAT THIS SELLS, as opposed to what it charges for. The subject above is written for
                  the client to read; this is the catalogue service that becomes one case when the
                  quotation is accepted. Left unset, the quotation bills and opens nothing. -->
@@ -52268,45 +52273,16 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
      * written before this existed is unaffected.
      */
     /**
-     * DOES THIS QUOTATION SELL A COMPANY SETUP?
+     * THE THREE SHAPES A COMPANY SETUP COMES IN.
      *
-     * Asked of the CATALOGUE, not of the words on a line. The first version tested a line's text
-     * for "business setup" and then offered the control on that line, which was wrong twice over:
-     * a line seeded from a deal title ("New business — Acme") sells a setup and does not say so,
-     * and a setup is commonly quoted as professional fees and government fees with no line naming
-     * the work at all — so frequently there is no line to put the control on.
-     *
-     * So the question is asked ONCE, of the quotation: does anything on it — a line, or the
-     * service it is written against — resolve to a service whose workflow BRANCHES on setupKind?
-     * A structural scan of the branches rather than a stringify of ten graphs: this runs on every
-     * render of an open composer.
+     * Each says what it means, because the officer should not be choosing a word. They are the
+     * three the Business Setup workflow branches on, and the server accepts no others.
      */
     const QC_SHAPES9 = [
       ['plain', 'Plain', 'A Saudi company. No foreign parent, no shells.'],
       ['service', 'Service', 'A foreign parent is acquired. No shell companies.'],
       ['trading', 'Trading', 'A foreign parent over shell companies.'],
     ];
-    const _qcShapeSvcs9 = (() => {
-      const tpls9 = Array.isArray(this.state.wfTemplates) ? this.state.wfTemplates : [];
-      const branchy9 = new Set(tpls9.filter(t9 => {
-        const ns9 = (t9 && t9.graph && Array.isArray(t9.graph.nodes)) ? t9.graph.nodes : [];
-        return ns9.some(n9 => Array.isArray(n9 && n9.config && n9.config.branches)
-          && n9.config.branches.some(b9 => b9 && b9.var === 'setupKind'));
-      }).map(t9 => t9.id));
-      return (Array.isArray(this.state.serviceItemsData) ? this.state.serviceItemsData : [])
-        .filter(s9 => s9 && s9.workflowId && branchy9.has(s9.workflowId))
-        .map(s9 => ({ id: s9.id, name: String(s9.name || '').trim().toLowerCase() }))
-        .filter(s9 => s9.name);
-    })();
-    // The same lenient comparison the server pairs a line with a service by — either containing
-    // the other.
-    const _qcIsSetupText9 = (nm) => {
-      const x9 = String(nm || '').trim().toLowerCase();
-      if (!x9) return false;
-      if (_qcShapeSvcs9.some(s9 => x9 === s9.name || x9.indexOf(s9.name) >= 0 || s9.name.indexOf(x9) >= 0)) return true;
-      // Before the catalogue has loaded, and for a quotation typed entirely by hand.
-      return /business\s*setup|company\s*setup/i.test(x9);
-    };
     const ACQ_COUNTRY_SEED9 = ['India', 'Oman', 'UK', 'UAE', 'Bahrain', 'Pakistan', 'USA', 'Canada'];
     const _acqCountries9 = (() => {
       const saved9 = this.state.acqCountryData && Array.isArray(this.state.acqCountryData.items)
@@ -53108,30 +53084,31 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       qcValid: this.state.qcValid || '', qcSubject: this.state.qcSubject || '', qcNotes: this.state.qcNotes || '', qcErr: this.state.qcErr || false,
       setQcValid: (e) => this.setState({ qcValid: e.target.value }),
       /**
-       * THE SHAPE OF THE SETUP — one choice, on the quotation.
+       * THE SHAPE OF THE SETUP — one choice, on the quotation, and ALWAYS OFFERED.
        *
-       * It decides which steps the Business Setup case runs: whether Partners and documents
-       * happens at all, and whether the shell-company fields appear on it and on Ownership and
-       * parent company. Shown only when the quotation is selling a setup, so it is not a field
-       * every Iqama renewal has to scroll past.
+       * It was shown only when something on the quotation already looked like a setup, which is
+       * the one case where the officer does not need it: a quotation opened from a deal is titled
+       * "New business — Acme" and names no service, so the control vanished precisely when
+       * somebody wanted to say what the work was.
+       *
+       * So the first option is "Not a company setup", and choosing a shape is how the quotation
+       * SAYS it is selling one — the server reads it that way and opens the case even when no
+       * line names the service. It decides which steps that case runs: whether Partners and
+       * documents happens at all, and whether the shell-company fields appear on it and on
+       * Ownership and parent company.
        */
       ...(() => {
-        const lines9 = Array.isArray(this.state.qcLines) ? this.state.qcLines : [];
-        const svcId9 = this.state.qcServiceId || null;
-        const sells9 = (svcId9 && _qcShapeSvcs9.some(s9 => s9.id === svcId9))
-          || lines9.some(l9 => _qcIsSetupText9(l9 && l9[0]))
-          || _qcIsSetupText9(this.state.qcSubject || '');
         const cur9 = String(this.state.qcShape || '');
         const hit9 = QC_SHAPES9.find(x9 => x9[0] === cur9);
         const open9 = this.state.openDd === 'qcshape';
+        const none9 = ['', 'Not a company setup', 'This quotation sells something else.'];
         return {
-          qcShapeShow: !!sells9,
-          qcShapeLabel: hit9 ? hit9[1] : 'Choose the shape…',
-          qcShapeFg: hit9 ? '#1A1523' : '#A9A6B4',
-          qcShapeDesc: hit9 ? hit9[2] : 'Decides which steps the setup case runs. Left unset, it is worked out from the lines.',
+          qcShapeLabel: hit9 ? hit9[1] : none9[1],
+          qcShapeFg: hit9 ? '#1A1523' : '#8C8899',
+          qcShapeDesc: hit9 ? hit9[2] : 'Choose a shape to sell a company setup — it decides which steps the case runs.',
           qcShapeOpen: open9,
           qcShapeToggle: () => this.setState({ openDd: open9 ? null : 'qcshape' }),
-          qcShapeOpts: QC_SHAPES9.map(([k9, lab9, desc9]) => ({
+          qcShapeOpts: [none9].concat(QC_SHAPES9).map(([k9, lab9, desc9]) => ({
             label: lab9, desc: desc9,
             weight: k9 === cur9 ? '700' : '500',
             color: k9 === cur9 ? '#7C00FF' : '#1A1523',

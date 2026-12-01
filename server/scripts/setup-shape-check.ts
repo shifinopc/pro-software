@@ -64,70 +64,47 @@ const shapes = (() => {
   }
 }
 
-// ── 3 · who is offered it ──────────────────────────────────────────────────────────────────────
+// ── 3 · a shape is the quotation saying it sells a setup ───────────────────────────────────────
+//
+// The control is offered on every quotation, because the one case where it was hidden — a
+// quotation opened from a deal, titled "New business — Acme", charged as professional fees and
+// government fees — is exactly the case where somebody needs to say what the work is. Which means
+// the pick has to be able to OPEN the case on its own: otherwise it decides the steps of a case
+// that never starts.
 {
-  const m = html.match(/const _qcIsSetupText9 = (\(nm\) => \{[\s\S]*?\n    \});/);
-  assert.ok(m, "_qcIsSetupText9 is gone or is no longer a function body");
-  const build = new Function("state", `
-    const _qcShapeSvcs9 = (() => {
-      const tpls9 = state.wfTemplates || [];
-      const branchy9 = new Set(tpls9.filter(t9 => {
-        const ns9 = (t9 && t9.graph && Array.isArray(t9.graph.nodes)) ? t9.graph.nodes : [];
-        return ns9.some(n9 => Array.isArray(n9 && n9.config && n9.config.branches)
-          && n9.config.branches.some(b9 => b9 && b9.var === 'setupKind'));
-      }).map(t9 => t9.id));
-      return (state.serviceItemsData || [])
-        .filter(s9 => s9 && s9.workflowId && branchy9.has(s9.workflowId))
-        .map(s9 => ({ id: s9.id, name: String(s9.name || '').trim().toLowerCase() }))
-        .filter(s9 => s9.name);
-    })();
-    return ${m![1]};
-  `);
-  const branching = { id: "T1", graph: { nodes: [{ id: "d", config: { branches: [{ var: "setupKind", op: "in", value: "service,trading", key: "yes" }] } }] } };
-  const plain = { id: "T2", graph: { nodes: [{ id: "d", config: { branches: [{ var: "somethingElse" }] } }] } };
-  const withCatalogue = build({
-    wfTemplates: [branching, plain],
-    serviceItemsData: [{ id: "S1", name: "Saudi Entity Establishment", workflowId: "T1" },
-                       { id: "S2", name: "Iqama Renewal", workflowId: "T2" }],
-  }) as (n: string) => boolean;
-  assert.ok(withCatalogue("Saudi Entity Establishment"),
-    "a setup service named something unguessable is not recognised — the gate is still reading words");
-  assert.ok(withCatalogue("Saudi Entity Establishment — Riyadh"),
-    "the lenient match the server pairs a line with a service by is gone");
-  assert.ok(!withCatalogue("Iqama Renewal"),
-    "a service whose workflow does not branch on setupKind is being offered the shape");
-
-  const empty = build({ wfTemplates: [], serviceItemsData: [] }) as (n: string) => boolean;
-  for (const yes of ["Business Setup", "business setup", "Company Setup — Riyadh"]) {
-    assert.ok(empty(yes), `"${yes}" should be recognised even before the catalogue loads`);
-  }
-  for (const no of ["Professional Fees", "Government Fees", "Iqama Renewal", "New business — Acme"]) {
-    assert.ok(!empty(no), `"${no}" should NOT be recognised as selling a setup`);
-  }
-
-  // The quotation asks this of its lines, its chosen service AND its subject — the deal-titled
-  // line that started all this is reached through none of the first two.
-  const at = html.indexOf("qcShapeShow:");
-  assert.ok(at > 0, "the control's api is gone");
-  const api = html.slice(at - 900, at + 200);
-  for (const src of ["qcLines", "qcServiceId", "qcSubject"]) {
-    assert.ok(api.includes(src), `the control never looks at ${src}, so a setup recorded only there is missed`);
-  }
+  assert.ok(/if \(SHAPES\.includes\(String\(q\.setupShape/.test(delivery),
+    "a shape on the quotation no longer makes it sell a setup, so a quotation that names no service would open no case");
+  const at = delivery.indexOf("A SHAPE ON THE QUOTATION IS THE QUOTATION SAYING IT SELLS A SETUP");
+  assert.ok(at > 0, "the explanation went with it");
+  const block = delivery.slice(at, at + 2000);
+  assert.ok(block.includes('b?.var === "setupKind"'),
+    "the setup service is no longer found by asking which workflow branches on setupKind — a firm whose service is named something else would be missed");
+  assert.ok(/lines\.unshift\(\{ name: setupSvc\.name/.test(block),
+    "the setup service is never added to the lines, so nothing opens the case");
+  assert.ok(/matchService\(l\.name, services\)\?\.id === setupSvc\.id/.test(block),
+    "the service is added even when a line already names it — that is two cases for one sale");
+  assert.ok(block.includes("out0.push"),
+    "a quotation that sold a shape the catalogue cannot deliver fails silently");
 }
 
 // ── 4 · the markup and the composer agree ──────────────────────────────────────────────────────
 {
-  const start = html.indexOf('<sc-if value="{{ qcShapeShow }}"');
-  assert.ok(start > 0, "the SETUP SHAPE control is gone from the composer, or is no longer gated");
-  const block = html.slice(start, html.indexOf("</sc-if>", html.indexOf("qcShapeDesc")) + 8);
-  assert.ok(block.includes("SETUP SHAPE"), "the gated block is not the setup shape control");
+  const start = html.indexOf("SETUP SHAPE");
+  assert.ok(start > 0, "the SETUP SHAPE control is gone from the composer");
+  const block = html.slice(start, html.indexOf("{{ qcShapeDesc }}") + 200);
   const used = [...new Set([...block.matchAll(/\{\{\s*(qcShape[A-Za-z0-9_]*)\s*\}\}/g)].map(m => m[1]))];
   assert.ok(used.length >= 5, `only ${used.length} composer keys read by the control — the markup looks truncated`);
   for (const key of used) {
     assert.ok(new RegExp(`\\b${key}\\s*:`).test(html),
       `the control reads {{ ${key} }} and the composer never sets it — the control would render blank`);
   }
-  assert.ok(block.includes("{{ qcShapeShow }}"), "the control is not gated on the quotation selling a setup");
+  // It must NOT be behind a condition again: that is the bug this round fixed.
+  assert.ok(!/qcShapeShow/.test(html),
+    "the control is gated again — it disappears on the quotations that most need it");
+  // "Not a company setup" has to be reachable, or a quotation picked by mistake can never be unpicked.
+  assert.ok(/none9 = \['', 'Not a company setup'/.test(html),
+    "there is no way back to 'not a setup' once a shape has been chosen");
+  assert.ok(/\[none9\]\.concat\(QC_SHAPES9\)/.test(html), "the blank option is not in the list");
 
   // Saved, and still there when the quotation is reopened.
   assert.ok(/setupShape: this\.state\.qcShape \|\| null/.test(html), "the chosen shape is never sent to the server");
@@ -138,5 +115,5 @@ const shapes = (() => {
 }
 
 console.log(`composer offers: ${shapes.map(s => `${s[0]} (${s[1]})`).join(", ")}`);
-console.log("PASS: one choice on the quotation, offered when it sells a setup, saved, restored on");
-console.log("      edit, and preferred by the server over the guess it still falls back to.");
+console.log("PASS: one choice on every quotation; picking a shape is what sells a setup, opens the");
+console.log("      case and decides its steps — and the server still guesses where none was picked.");
