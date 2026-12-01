@@ -303,6 +303,9 @@ export const TOOLS: string[] = [
   // Turns one setting on one field of one flow — the small change that is neither adding nor
   // removing. Only settings the engine, the form or the sheet actually read. --apply to write.
   "set-field-flag",
+  // Carries a block of fields from one flow to another, settings and all — eleven flows means the
+  // bill comes due the first time something belongs on five of them. --apply to write.
+  "copy-fields-between-flows",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
