@@ -12656,25 +12656,36 @@
             <div style="margin-top:12px;"><div style="font-size:9px; font-weight:700; color:#A9A6B4;">SERVICE / SUBJECT</div><input sc-camel-default-value="{{ qcSubject }}" data-seed-val="{{ qcSubject }}" onBlur="{{ setQcSubject }}" data-qcf="subject" maxlength="120" placeholder="e.g. Labour card renewal × 3" style="width:100%; margin-top:5px; border:1px solid #DDD9E6; border-radius:9px; padding:8px 10px; font-size:11px; background:#FCFBFE;"></div>
             <!-- THE SHAPE OF THE SETUP.
 
+                 Only when the quotation is selling one, so it is not a field every renewal has to
+                 scroll past. It is here rather than on a line because a setup is commonly quoted
+                 as professional fees and government fees and nothing that names the work — there
+                 is frequently no line to put it on. It decides which steps the case runs. -->
+            <!-- THE SHAPE OF THE SETUP.
+
                  Always offered, with "Not a company setup" first: a quotation opened from a deal
                  is titled "New business — Acme" and names no service, so a control that appeared
                  only for something already recognisable as a setup was missing whenever anybody
                  needed it. Choosing a shape is how the quotation says what it sells, and it
-                 decides which steps the case runs.
-
-                 A LIST, NOT A DROPDOWN: four options that each need a sentence to tell them apart
-                 are compared side by side, and in this runtime opening a menu costs a whole render
-                 pass before you have chosen anything. -->
-            <div style="margin-top:12px;">
+                 decides which steps the case runs. -->
+            <div data-dd style="margin-top:12px;">
               <div style="font-size:9px; font-weight:700; color:#A9A6B4;">SETUP SHAPE</div>
-              <div style="display:flex; flex-direction:column; gap:6px; margin-top:5px;">
-                <sc-for list="{{ qcShapeRows }}" as="sh" hint-placeholder-count="4">
-                  <div onClick="{{ sh.pick }}" style="border:1.5px solid {{ sh.border }}; background:{{ sh.bg }}; border-radius:10px; padding:8px 11px; cursor:pointer;">
-                    <div style="font-size:11px; font-weight:700; color:{{ sh.color }};">{{ sh.label }}</div>
-                    <div style="font-size:9.5px; color:#8C8899; margin-top:1px;">{{ sh.desc }}</div>
+              <div style="position:relative; margin-top:5px;">
+                <div onClick="{{ qcShapeToggle }}" style="display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #DDD9E6; border-radius:9px; padding:8px 10px; font-size:11px; font-weight:600; color:{{ qcShapeFg }}; background:#FCFBFE; cursor:pointer;" style-hover="border-color:#7C00FF;">
+                  <span>{{ qcShapeLabel }}</span>
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#A9A6B4" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
+                </div>
+                <sc-if value="{{ qcShapeOpen }}" hint-placeholder-val="{{ false }}">
+                  <div data-dd class="qc-dd" style="min-width:250px;">
+                    <sc-for list="{{ qcShapeOpts }}" as="sh" hint-placeholder-count="4">
+                      <div onClick="{{ sh.pick }}" class="fm-opt" style="display:block; font-weight:{{ sh.weight }}; color:{{ sh.color }};">
+                        <span>{{ sh.label }}</span>
+                        <span style="display:block; font-weight:500; font-size:9.5px; color:#8C8899; margin-top:1px;">{{ sh.desc }}</span>
+                      </div>
+                    </sc-for>
                   </div>
-                </sc-for>
+                </sc-if>
               </div>
+              <div style="font-size:9.5px; color:#8C8899; margin-top:4px;">{{ qcShapeDesc }}</div>
             </div>
             <!-- WHAT THIS SELLS, as opposed to what it charges for. The subject above is written for
                  the client to read; this is the catalogue service that becomes one case when the
@@ -53083,36 +53094,44 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       qcValid: this.state.qcValid || '', qcSubject: this.state.qcSubject || '', qcNotes: this.state.qcNotes || '', qcErr: this.state.qcErr || false,
       setQcValid: (e) => this.setState({ qcValid: e.target.value }),
       /**
-       * THE SHAPE OF THE SETUP — one choice, on the quotation, ALWAYS OFFERED, AND NOT A DROPDOWN.
+       * THE SHAPE OF THE SETUP — one choice, on the quotation, and ALWAYS OFFERED.
        *
        * It was shown only when something on the quotation already looked like a setup, which is
        * the one case where the officer does not need it: a quotation opened from a deal is titled
        * "New business — Acme" and names no service, so the control vanished precisely when
-       * somebody wanted to say what the work was. The first option is "Not a company setup", and
-       * choosing a shape is how the quotation SAYS it is selling one — the server reads it that
-       * way and opens the case even when no line names the service.
+       * somebody wanted to say what the work was.
        *
-       * LAID OUT RATHER THAN HIDDEN BEHIND A PILL, because in this runtime every state write is a
-       * full renderVals pass — measured in this file at 109-166ms — and a dropdown costs two of
-       * them, one to open and one to pick. Four options that each need a sentence to tell them
-       * apart are a list, not a menu: the reader compares them side by side, and picking is the
-       * only pass. Same shape as the VAT and End-result rows elsewhere in this dialog.
+       * So the first option is "Not a company setup", and choosing a shape is how the quotation
+       * SAYS it is selling one — the server reads it that way and opens the case even when no
+       * line names the service. It decides which steps that case runs: whether Partners and
+       * documents happens at all, and whether the shell-company fields appear on it and on
+       * Ownership and parent company.
+       *
+       * A DROPDOWN, AND IT COSTS A RENDER PASS TO OPEN. In this runtime every state write is a
+       * full renderVals pass — measured in this file at 109-166ms — so a menu spends one before
+       * anything has been chosen, which is the lag somebody feels on the way in. It was laid out
+       * as four rows for that reason and the firm asked for the dropdown back: the dialog is a
+       * column of dropdowns and one field shaped differently stood out more than the delay costs.
+       * Picking is a single write, and choosing what is already chosen closes the panel without
+       * spending a second one on nothing.
        */
       ...(() => {
         const cur9 = String(this.state.qcShape || '');
+        const hit9 = QC_SHAPES9.find(x9 => x9[0] === cur9);
+        const open9 = this.state.openDd === 'qcshape';
         const none9 = ['', 'Not a company setup', 'This quotation sells something else.'];
         return {
-          qcShapeRows: [none9].concat(QC_SHAPES9).map(([k9, lab9, desc9]) => {
-            const on9 = k9 === cur9;
-            return {
-              label: lab9, desc: desc9,
-              border: on9 ? '#7C00FF' : '#E4E0EC',
-              bg: on9 ? '#FBF7FF' : '#fff',
-              color: on9 ? '#7C00FF' : '#1A1523',
-              // Already chosen: picking it again would spend a render pass to change nothing.
-              pick: () => { if (!on9) this.setState({ qcShape: k9 }); },
-            };
-          }),
+          qcShapeLabel: hit9 ? hit9[1] : none9[1],
+          qcShapeFg: hit9 ? '#1A1523' : '#8C8899',
+          qcShapeDesc: hit9 ? hit9[2] : 'Choose a shape to sell a company setup — it decides which steps the case runs.',
+          qcShapeOpen: open9,
+          qcShapeToggle: () => this.setState({ openDd: open9 ? null : 'qcshape' }),
+          qcShapeOpts: [none9].concat(QC_SHAPES9).map(([k9, lab9, desc9]) => ({
+            label: lab9, desc: desc9,
+            weight: k9 === cur9 ? '700' : '500',
+            color: k9 === cur9 ? '#7C00FF' : '#1A1523',
+            pick: () => this.setState(k9 === cur9 ? { openDd: null } : { qcShape: k9, openDd: null }),
+          })),
         };
       })(),
       setQcSubject: (e) => _qcEdit9(h => ({ qcSubject: e.target.value, qcLines: h.lines, qcTerms: h.terms, qcNotes: h.notes })),

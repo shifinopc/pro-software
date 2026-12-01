@@ -91,25 +91,23 @@ const shapes = (() => {
 {
   const start = html.indexOf("SETUP SHAPE");
   assert.ok(start > 0, "the SETUP SHAPE control is gone from the composer");
-  const block = html.slice(start, html.indexOf("</sc-for>", start) + 10);
+  const block = html.slice(start, html.indexOf("{{ qcShapeDesc }}", start) + 200);
   const used = [...new Set([...block.matchAll(/\{\{\s*(qcShape[A-Za-z0-9_]*|sh\.[A-Za-z0-9_]+)\s*\}\}/g)].map(m => m[1]))];
   assert.ok(used.length >= 5, `only ${used.length} keys read by the control — the markup looks truncated`);
-  const rowApi = html.slice(html.indexOf("qcShapeRows:"), html.indexOf("qcShapeRows:") + 900);
+  const optApi = html.slice(html.indexOf("qcShapeOpts:"), html.indexOf("qcShapeOpts:") + 700);
   for (const key of used) {
     const bare = key.startsWith("sh.") ? key.slice(3) : key;
-    const where = key.startsWith("sh.") ? rowApi : html;
+    const where = key.startsWith("sh.") ? optApi : html;
     assert.ok(new RegExp(String.raw`\b` + bare + String.raw`\s*:`).test(where),
       `the control reads {{ ${key} }} and nothing sets it — the control would render blank`);
   }
 
-  // NOT gated: hiding it is the bug this round fixed, and it must not come back.
+  // NOT gated: hiding it is the bug this fixed, and it must not come back.
   assert.ok(!/qcShapeShow/.test(html),
     "the control is gated again — it disappears on the quotations that most need it");
-  // NOT a dropdown: a menu costs a whole render pass before anything has been chosen, and this
-  // runtime measures a pass at 109-166ms.
-  assert.ok(!/qcShapeToggle|qcShapeOpen\b/.test(html),
-    "the control is a dropdown again — opening it spends a render pass to show four fixed options");
-  assert.ok(/if \(!on9\) this\.setState\(\{ qcShape: k9 \}\)/.test(html),
+  // Opening a menu already costs a render pass in this runtime; picking what is already picked
+  // must not cost a second one.
+  assert.ok(/k9 === cur9 \? \{ openDd: null \}/.test(html),
     "re-picking the option already chosen spends a render pass to change nothing");
   assert.ok(/none9 = \['', 'Not a company setup'/.test(html),
     "there is no way back to 'not a setup' once a shape has been chosen");
