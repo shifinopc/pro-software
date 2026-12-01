@@ -51,14 +51,20 @@ const changes: string[] = [];
   }
 }
 
-// ── and the name wanted is an intention, not an answer ────────────────────────────────────────
+// ── and the name wanted goes entirely ─────────────────────────────────────────────────────────
+//
+// It was made optional first, on the grounds that it is an intention at this stage. That was half
+// the answer. The name that counts is settled at Trade name reservation, where five are lodged
+// with the Ministry and the one that comes back approved is required, carried into the MISA
+// application and compared against the reservation character by character. An optional box asking
+// for a name weeks earlier collects a guess that nothing reads and that disagrees with the real
+// answer the moment the Ministry refuses the first choice.
 {
-  const c = caps.find(x => x?.var === "acqCompanyName");
-  if (!c) console.log('  !! this step has no "company name wanted" field to relax');
-  else if (c.required === false) console.log("  · the company name wanted is already optional");
+  const i = caps.findIndex(x => x?.var === "acqCompanyName");
+  if (i < 0) console.log('  · this step no longer asks for a company name');
   else {
-    c.required = false;
-    changes.push(`"${c.label}" is no longer required — the name that counts is settled at Trade name reservation`);
+    const [gone] = caps.splice(i, 1);
+    changes.push(`"${gone.label}" removed — the name is settled at Trade name reservation`);
   }
 }
 
@@ -71,7 +77,7 @@ const changes: string[] = [];
 // a field above them. A condition that reads a FIELD is resolved in declaration order, so moving
 // one above what it depends on would quietly blank it — none of these do.
 {
-  const want = ["acqPartners", "acqCompanyName", "shellCompanyNames", "acqOtherDocs"];
+  const want = ["acqPartners", "shellCompanyNames", "acqOtherDocs"];
   const rank = (c: any) => { const i = want.indexOf(String(c?.var)); return i < 0 ? want.length : i; };
   const before = caps.map(c => String(c?.var)).join(",");
   const sorted = caps.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map(x => x.c);
