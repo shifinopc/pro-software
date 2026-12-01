@@ -309,6 +309,9 @@ export const TOOLS: string[] = [
   // Moves a block of fields between two steps of one flow — order is usually the whole point.
   // --apply to write.
   "move-step-fields",
+  // One Premium Residency holder becomes a table of them, carrying any answer already given.
+  // --apply to write.
+  "pr-holders-table",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
