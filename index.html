@@ -43355,9 +43355,22 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           wdEarlierRows: done9,
           wdEarlierShow: done9.length > 0,
           wdEarlierLabel: done9.length + (done9.length === 1 ? ' step done earlier' : ' steps done earlier'),
-          wdTlAll: !!this.state.wdShowAll,
-          wdTlToggleLabel: this.state.wdShowAll ? 'Hide' : 'Show',
-          toggleWdTl: () => this.setState({ wdShowAll: !this.state.wdShowAll }),
+          /**
+           * THE RECORD IS OPEN UNTIL SOMEBODY CLOSES IT.
+           *
+           * It was folded away on the reasoning that it is history rather than work. But the
+           * drawer of a FINISHED case is nothing but history — "16 of 16 complete" and a count of
+           * steps is not a record of anything, and the person who opened it came to read what was
+           * filed and which documents are on it.
+           *
+           * So it starts open and the fold becomes a way to get it out of the way, which is the
+           * right way round: the thing being looked for should not need asking for. `!== false`
+           * rather than a true default, so a reader who collapses it keeps it collapsed as they
+           * move between cases.
+           */
+          wdTlAll: this.state.wdShowAll !== false,
+          wdTlToggleLabel: this.state.wdShowAll !== false ? 'Hide' : 'Show',
+          toggleWdTl: () => this.setState({ wdShowAll: this.state.wdShowAll === false }),
         };
         })(),
         // WIRED: Resume clears the park (server auto-resumes too when the prerequisite is met).
