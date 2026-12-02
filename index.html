@@ -9474,14 +9474,14 @@
                 <div style="background:#fff; border:1px solid #EDEBF2; border-radius:18px; box-shadow:0 1px 2px rgba(38,7,77,.04); padding:14px 15px;">
                   <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Space Grotesk',sans-serif; font-size:13px; font-weight:700;">Permissions matrix</span><span style="width:8px; height:8px; border-radius:99px; background:{{ roleDescColor }};"></span><span style="font-size:11px; font-weight:700; color:#4B4757;">{{ setRoleSel }}</span></div>
                   <div style="font-size:11px; color:#8C8899; margin-top:3px;">{{ roleDesc0 }} · grouped by menu, and View is what makes each screen appear</div>
-                  <div style="overflow-x:auto; margin-top:10px;"><div style="min-width:680px;">
-                    <div style="display:grid; grid-template-columns:2fr repeat(6,1fr); gap:6px; padding:0 4px 10px; font-size:9px; font-weight:700; color:#A9A6B4; text-transform:uppercase; letter-spacing:.04em; border-bottom:1px solid #F0EDF6;"><span>Module</span><sc-for list="{{ permActions }}" as="a" hint-placeholder-count="6"><span style="text-align:center;">{{ a }}</span></sc-for></div>
+                  <div style="overflow-x:auto; margin-top:10px;"><div style="min-width:{{ permGridMin }};">
+                    <div style="display:grid; grid-template-columns:{{ permGridCols }}; gap:6px; padding:0 4px 10px; font-size:9px; font-weight:700; color:#A9A6B4; text-transform:uppercase; letter-spacing:.04em; border-bottom:1px solid #F0EDF6;"><span>Module</span><sc-for list="{{ permActions }}" as="a" hint-placeholder-count="6"><span style="text-align:center;">{{ a }}</span></sc-for></div>
                     <sc-for list="{{ permRows }}" as="m" hint-placeholder-count="14">
                       <sc-if value="{{ m.isSection }}" hint-placeholder-val="{{ false }}">
                         <div style="padding:11px 4px 6px; font-size:9px; font-weight:700; color:#7C00FF; letter-spacing:.08em; text-transform:uppercase;">{{ m.title }}</div>
                       </sc-if>
                       <sc-if value="{{ m.isModule }}" hint-placeholder-val="{{ true }}">
-                      <div title="{{ m.screensFull }}" style="display:grid; grid-template-columns:2fr repeat(6,1fr); gap:6px; align-items:center; padding:9px 4px; border-bottom:1px solid #FAF8FC;">
+                      <div title="{{ m.screensFull }}" style="display:grid; grid-template-columns:{{ permGridCols }}; gap:6px; align-items:center; padding:9px 4px; border-bottom:1px solid #FAF8FC;">
                         <span style="min-width:0;"><span style="display:block; font-size:11px; font-weight:600;">{{ m.module }}</span><span style="display:block; font-size:10px; color:#A9A6B4; margin-top:2px; line-height:1.35;">{{ m.screens }}</span></span>
                         <sc-for list="{{ m.cells }}" as="c" hint-placeholder-count="6">
                           <div style="display:flex; justify-content:center;">
@@ -41108,6 +41108,19 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       })), setRoleSel, roleDesc0: roleDesc[1], roleDescColor: roleDesc[2],
       settingsChrome: !actIsBuilder, settingsGridCols: actIsBuilder ? '1fr' : '210px 1fr',
       permMatrix, permRows, permActions,
+      /**
+       * THE COLUMN TRACKS, COUNTED RATHER THAN TYPED.
+       *
+       * Both grids said `repeat(6,1fr)` while the server decided how many actions there are, so
+       * the day a seventh arrived ("Everyone") every row had eight children in a seven-column
+       * grid: the header fell under MODULE and each module's last checkbox wrapped onto a second
+       * line of its own row. A layout that has to be edited in step with a list somewhere else is
+       * a layout that will be wrong again.
+       */
+      permGridCols: '2fr repeat(' + permActions.length + ',1fr)',
+      // …and the scroller has to be wide enough for them, or the columns squeeze instead of the
+      // row scrolling. 2fr for the name plus ~76px a column, which is the width they had at six.
+      permGridMin: (260 + permActions.length * 76) + 'px',
       // What the grid covers, counted from the router. Drawn only when the answer arrived: a
       // diagnostic that could not run should say nothing rather than imply full coverage.
       covModules: _cov9 ? _cov9.modules.map(m => ({
