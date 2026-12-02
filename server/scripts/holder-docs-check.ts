@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { prisma } from "../src/db.js";
 
 const src = readFileSync(join(import.meta.dirname, "..", "src", "workflow.ts"), "utf8");
-assert.ok(/rowsFileAs\?\.filesAs/.test(src), "the engine no longer reads rowsFileAs — a table of holders files nothing");
+assert.ok(/Array\.isArray\(c\?\.rowsFileAs\)/.test(src), "the engine no longer reads rowsFileAs — a table of holders files nothing");
 assert.ok(/docType: type3, companyId: inst\.companyId, person: holder/.test(src),
   "a holder's document is no longer matched on the holder — two holders would overwrite one document");
 
@@ -25,17 +25,24 @@ let found = 0;
 for (const t of await prisma.workflowTemplate.findMany({ where: { retired: false } })) {
   for (const n of (((t.graph as any)?.nodes ?? []) as any[])) {
     for (const c of (n.config?.captures ?? [])) {
-      const spec = c?.rowsFileAs;
-      if (!spec || !String(spec.filesAs ?? "").trim()) continue;
-      found++;
+      const specs = (Array.isArray(c?.rowsFileAs) ? c.rowsFileAs : [c?.rowsFileAs])
+        .filter((x: any) => x && String(x.filesAs ?? "").trim());
+      if (!specs.length) continue;
       const cols = new Set(((c.columns ?? []) as any[]).map(x => x?.var));
       assert.equal(String(c.type), "rows", `${t.name}: "${c.label}" carries rowsFileAs but is not a table`);
-      assert.ok(types.has(spec.filesAs), `${t.name}: "${c.label}" files rows as "${spec.filesAs}", which is not a document type this system has`);
-      for (const k of ["nameCol", "fileCol"]) {
-        assert.ok(cols.has(spec[k]), `${t.name}: "${c.label}" names ${k}="${spec[k]}", a column it does not have`);
-      }
-      for (const k of ["numberCol", "expiryCol", "issueCol"]) {
-        if (spec[k]) assert.ok(cols.has(spec[k]), `${t.name}: "${c.label}" names ${k}="${spec[k]}", a column it does not have`);
+      // Two rules on one table must not file into the same type: one row, two documents, and the
+      // second would land on the first and look like an update.
+      assert.equal(new Set(specs.map((x: any) => x.filesAs)).size, specs.length,
+        `${t.name}: "${c.label}" files two of its columns as the same document type`);
+      for (const spec of specs) {
+        found++;
+        assert.ok(types.has(spec.filesAs), `${t.name}: "${c.label}" files rows as "${spec.filesAs}", which is not a document type this system has`);
+        for (const k of ["nameCol", "fileCol"]) {
+          assert.ok(cols.has(spec[k]), `${t.name}: "${c.label}" names ${k}="${spec[k]}", a column it does not have`);
+        }
+        for (const k of ["numberCol", "expiryCol", "issueCol"]) {
+          if (spec[k]) assert.ok(cols.has(spec[k]), `${t.name}: "${c.label}" names ${k}="${spec[k]}", a column it does not have`);
+        }
       }
     }
   }

@@ -2826,11 +2826,18 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
    */
   try {
     const caps3: any[] = Array.isArray(task.captures) ? (task.captures as any[]) : [];
-    const tables3 = caps3.filter(c => c?.var && String(c.type) === "rows" && String(c.rowsFileAs?.filesAs ?? "").trim());
+    /**
+     * ONE ROW CAN HOLD MORE THAN ONE DOCUMENT. A shell company arrives with its registration AND
+     * its articles, in two columns of one row — so `rowsFileAs` takes a list as readily as a
+     * single rule, and a row files once per rule rather than once per row.
+     */
+    const specsOf = (c: any) => (Array.isArray(c?.rowsFileAs) ? c.rowsFileAs : [c?.rowsFileAs])
+      .filter((x: any) => x && String(x.filesAs ?? "").trim());
+    const tables3 = caps3.filter(c => c?.var && String(c.type) === "rows" && specsOf(c).length);
     if (tables3.length && inst.companyId) {
       const vars3 = { ...(inst.variables as any ?? {}), ...(opts.variables ?? {}) };
       for (const cap of tables3) {
-        const spec = cap.rowsFileAs ?? {};
+      for (const spec of specsOf(cap)) {
         const type3 = String(spec.filesAs).trim();
         const rows3 = Array.isArray((opts.variables ?? {})[cap.var] ?? vars3[cap.var]) ? ((opts.variables ?? {})[cap.var] ?? vars3[cap.var]) : [];
         if (!rows3.length) continue;
@@ -2875,7 +2882,8 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
           }
         }
         await prisma.workflowLog.create({ data: { instanceId: inst.id, nodeId: task.nodeId, action: "document.created",
-          detail: `${type3}: ${rows3.length} holder(s) from "${cap.label ?? cap.var}"`, actor: opts.actor ?? "engine", at: nowISO() } }).catch(() => {});
+          detail: `${type3}: ${rows3.length} row(s) from "${cap.label ?? cap.var}"`, actor: opts.actor ?? "engine", at: nowISO() } }).catch(() => {});
+      }
       }
     }
   } catch (e: any) {

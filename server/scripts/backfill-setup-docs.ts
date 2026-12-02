@@ -53,11 +53,13 @@ for (const inst of insts) {
         continue;
       }
 
-      // ── a table of holders, one document each ───────────────────────────────────────────────
-      const spec = cap.rowsFileAs;
-      if (!spec || !String(spec.filesAs ?? "").trim() || String(cap.type) !== "rows") continue;
+      // ── a table whose rows each hold a document, or two ─────────────────────────────────────
+      if (String(cap.type) !== "rows") continue;
+      const specs = (Array.isArray(cap.rowsFileAs) ? cap.rowsFileAs : [cap.rowsFileAs])
+        .filter((x: any) => x && String(x.filesAs ?? "").trim());
+      if (!specs.length) continue;
       const rows = Array.isArray(vars[cap.var]) ? vars[cap.var] : [];
-      for (const row of rows as any[]) {
+      for (const spec of specs) for (const row of rows as any[]) {
         if (!row || typeof row !== "object") continue;
         const cell = (k: string) => { const v = row[String(spec[k] ?? "")]; return v == null || String(v).trim() === "" ? null : String(v).trim(); };
         const holder = cell("nameCol");
@@ -74,8 +76,20 @@ for (const inst of insts) {
   }
 }
 
+/**
+ * A DRY RUN THAT COUNTS THE SAME DOCUMENT TWICE IS A DRY RUN NOBODY CAN CHECK AGAINST.
+ *
+ * Two rows naming one shell company — and a structure agreed twice over does produce them — plan
+ * one document each. With --apply the second finds the first already on file and stops, so the
+ * write is right; the dry run, having written nothing, kept counting. Reported as eight to file
+ * and filing four, which is the sort of difference that makes somebody stop trusting the output.
+ */
+const planned = new Set<string>();
 let filed = 0, already = 0;
 for (const p of plans) {
+  const key = `${p.company}|${p.type}|${p.person}`;
+  if (planned.has(key)) { already++; continue; }
+  planned.add(key);
   const dt = await prisma.documentType.findFirst({ where: { name: p.type } });
   if (!dt) { skipped.push(`${p.from}: "${p.type}" is not a document type`); continue; }
   const have = await prisma.document.findFirst({
