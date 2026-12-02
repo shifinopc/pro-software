@@ -357,6 +357,8 @@ export const TOOLS: string[] = [
   // --apply to write.
   "file-holder-docs",
   "holder-docs-check",
+  // Files the certificates the finished runs are already holding. --apply to write.
+  "backfill-setup-docs",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
