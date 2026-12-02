@@ -353,6 +353,10 @@ export const TOOLS: string[] = [
   // Setup certificates that are documents in their own right. --apply to write.
   "file-setup-docs",
   "files-as-check",
+  // One document per holder, from a table of them, with an expiry somebody watches.
+  // --apply to write.
+  "file-holder-docs",
+  "holder-docs-check",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.

@@ -2809,6 +2809,80 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
       detail: "filesAs: " + String(e?.message ?? e).slice(0, 380), actor: "engine", at: nowISO() } }).catch(() => {});
   }
 
+  /**
+   * A TABLE OF PEOPLE, EACH HOLDING A DOCUMENT OF THEIR OWN.
+   *
+   * `filesAs` files one attachment as one document, which is right for a certificate the company
+   * holds. It cannot express the other shape a setup collects: a table of holders — three Premium
+   * Residency holders, two Entrepreneur Licence holders — each row a different person with a
+   * different card, a different number and a different expiry.
+   *
+   * Filed through `filesAs` they would overwrite each other, every row landing on one document
+   * and the last one winning. So a rows capture may say `rowsFileAs`, and each ROW becomes its own
+   * document: named by its holder, numbered by their id, dated by their expiry.
+   *
+   * Matched on the HOLDER, not just the type. Two holders of the same licence are two documents,
+   * and matching on type alone is exactly the overwrite this exists to avoid.
+   */
+  try {
+    const caps3: any[] = Array.isArray(task.captures) ? (task.captures as any[]) : [];
+    const tables3 = caps3.filter(c => c?.var && String(c.type) === "rows" && String(c.rowsFileAs?.filesAs ?? "").trim());
+    if (tables3.length && inst.companyId) {
+      const vars3 = { ...(inst.variables as any ?? {}), ...(opts.variables ?? {}) };
+      for (const cap of tables3) {
+        const spec = cap.rowsFileAs ?? {};
+        const type3 = String(spec.filesAs).trim();
+        const rows3 = Array.isArray((opts.variables ?? {})[cap.var] ?? vars3[cap.var]) ? ((opts.variables ?? {})[cap.var] ?? vars3[cap.var]) : [];
+        if (!rows3.length) continue;
+        const dt3 = await prisma.documentType.findFirst({ where: { name: type3 } });
+        const estab3 = vars3.establishmentId ? String(vars3.establishmentId) : null;
+        for (const row of rows3 as any[]) {
+          if (!row || typeof row !== "object") continue;
+          const cell = (k: string) => {
+            const v = row[String(spec[k] ?? "")];
+            return v == null || String(v).trim() === "" ? null : String(v).trim();
+          };
+          const holder = cell("nameCol");
+          const raw3 = row[String(spec.fileCol ?? "")];
+          const file3 = Array.isArray(raw3)
+            ? raw3.find((f: any) => f && typeof f.path === "string" && f.path.startsWith("/"))
+            : (raw3 && typeof raw3 === "object" && typeof raw3.path === "string" ? raw3 : null);
+          // A row with neither a name nor a document is a line somebody started and left.
+          if (!holder || !file3) continue;
+          const number3 = cell("numberCol"), expiry3 = cell("expiryCol"), issue3 = cell("issueCol");
+          const lead3 = dt3?.leadDays ?? 30;
+          const ms3 = expiry3 ? new Date(expiry3).getTime() : NaN;
+          const days3 = isNaN(ms3) ? 0 : Math.round((ms3 - Date.now()) / 86400000);
+          const status3 = isNaN(ms3) ? "valid" : days3 < 0 ? "overdue" : days3 <= lead3 ? "expiring" : "valid";
+          const have3 = await prisma.document.findFirst({
+            where: { docType: type3, companyId: inst.companyId, person: holder, supersededAt: null },
+            orderBy: [{ expiryDate: "desc" }],
+          });
+          const custom3: any = { ...((have3?.customData as any) ?? {}), filePath: file3.path, filePathName: file3.name ?? null };
+          if (have3) {
+            await prisma.document.update({
+              where: { id: have3.id },
+              data: { customData: custom3, docNumber: number3 ?? have3.docNumber, issueDate: issue3 ?? have3.issueDate,
+                expiryDate: expiry3 ?? have3.expiryDate, status: status3, daysLeft: days3 },
+            });
+          } else {
+            await prisma.document.create({
+              data: { companyId: inst.companyId, person: holder, employeeId: null, establishmentId: estab3, docType: type3,
+                docNumber: number3, issueDate: issue3, expiryDate: expiry3, issuingAuthority: dt3?.authority ?? null,
+                customData: custom3, status: status3, daysLeft: days3 },
+            });
+            logActivity({ type: "compliance", message: `${type3} filed for ${holder} from "${task.title}"${inst.clientName ? ` (${inst.clientName})` : ""}` });
+          }
+        }
+        await prisma.workflowLog.create({ data: { instanceId: inst.id, nodeId: task.nodeId, action: "document.created",
+          detail: `${type3}: ${rows3.length} holder(s) from "${cap.label ?? cap.var}"`, actor: opts.actor ?? "engine", at: nowISO() } }).catch(() => {});
+      }
+    }
+  } catch (e: any) {
+    await prisma.workflowLog.create({ data: { instanceId: inst.id, nodeId: task.nodeId, action: "document.write_failed",
+      detail: "rowsFileAs: " + String(e?.message ?? e).slice(0, 374), actor: "engine", at: nowISO() } }).catch(() => {});
+  }
+
   // WHERE IT GOES IS DECIDED BEFORE IT IS MARKED DONE. nextTargets refuses to route a branch nobody
   // chose, and a refusal AFTER the status write closes the step with nothing opened — the run is
   // then stranded, which is a worse failure than the silent fan-out that refusal replaced. Deciding
