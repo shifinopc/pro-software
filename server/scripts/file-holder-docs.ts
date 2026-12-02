@@ -22,10 +22,20 @@ import { prisma } from "../src/db.js";
 
 const APPLY = process.argv.includes("--apply");
 
-/** the table · what each row IS · the authority that issues it */
-const TABLES: { var: string; filesAs: string; authority: string; fileCol: string }[] = [
-  { var: "prHolders", filesAs: "Premium Residency", authority: "Premium Residency Center", fileCol: "card" },
-  { var: "entHolders", filesAs: "Entrepreneur Licence", authority: "Ministry of Investment (MISA)", fileCol: "licence" },
+/**
+ * the table · what each row IS · the authority that issues it · the column holding the document
+ *
+ * `numberCol` is the row's own id field where it has one. A partner is recorded by name, mobile
+ * and share — there is no passport number in the table, and inventing one from the share
+ * percentage is the kind of thing that only shows up in a report six months later.
+ */
+const TABLES: { var: string; filesAs: string; authority: string; fileCol: string; numberCol?: string; expiryLabel?: string }[] = [
+  { var: "prHolders", filesAs: "Premium Residency", authority: "Premium Residency Center", fileCol: "card", numberCol: "idNumber" },
+  { var: "entHolders", filesAs: "Entrepreneur Licence", authority: "Ministry of Investment (MISA)", fileCol: "licence", numberCol: "idNumber" },
+  // A partner is a PERSON, and Passport is the type the system already has for one. Filed under
+  // the partner's own name, with no employee attached: a shareholder is not on the payroll, and
+  // putting their passport on an employee card would invent a member of staff.
+  { var: "acqPartners", filesAs: "Passport", authority: "", fileCol: "passport", expiryLabel: "Passport expires" },
 ];
 const EXPIRY = { var: "expires", flex: 1.1, type: "date", label: "Expires" };
 
@@ -35,7 +45,7 @@ for (const t of TABLES) {
   console.log(`  + document type "${t.filesAs}" (company, 60-day warning, ${t.authority})`);
   if (APPLY) {
     await prisma.documentType.create({
-      data: { name: t.filesAs, subjectKind: "company", leadDays: 60, authority: t.authority, country: "SA" } as any,
+      data: { name: t.filesAs, subjectKind: "company", leadDays: 60, authority: t.authority || null, country: "SA" } as any,
     });
   }
 }
@@ -54,11 +64,12 @@ for (const tpl of tpls) {
       if (!rule || String(cap.type) !== "rows") continue;
       const cols: any[] = cap.columns ?? [];
       if (!cols.some(c => c?.var === EXPIRY.var)) {
-        cols.push({ ...EXPIRY });
+        cols.push({ ...EXPIRY, label: rule.expiryLabel ?? EXPIRY.label });
         cap.columns = cols;
         notes.push(`"${cap.label}" on "${node.label}" asks when it expires`);
       }
-      const want = { filesAs: rule.filesAs, nameCol: "name", numberCol: "idNumber", fileCol: rule.fileCol, expiryCol: EXPIRY.var };
+      const want: any = { filesAs: rule.filesAs, nameCol: "name", fileCol: rule.fileCol, expiryCol: EXPIRY.var };
+      if (rule.numberCol) want.numberCol = rule.numberCol;
       if (JSON.stringify(cap.rowsFileAs ?? {}) === JSON.stringify(want)) continue;
       cap.rowsFileAs = want;
       notes.push(`each row of "${cap.label}" is filed as a ${rule.filesAs}`);
