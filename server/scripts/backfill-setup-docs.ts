@@ -47,7 +47,8 @@ for (const inst of insts) {
         const file = Array.isArray(raw) ? raw.find((f: any) => f && typeof f.path === "string" && f.path.startsWith("/")) : null;
         if (!file) continue;
         const pick = (k: string) => { const v = vars[String(cap[k] ?? "")]; return v == null || String(v).trim() === "" ? null : String(v).trim(); };
-        plans.push({ company: inst.companyId!, client: inst.clientName ?? "", type: as1, person: inst.clientName || "Company",
+        const subject = (cap.personVar ? String(vars[String(cap.personVar)] ?? "").trim() : "") || inst.clientName || "Company";
+        plans.push({ company: inst.companyId!, client: inst.clientName ?? "", type: as1, person: subject,
           file: file.path, name: file.name ?? null, number: pick("numberVar"), issue: pick("issueVar"), expiry: pick("expiryVar"),
           estab: vars.establishmentId ? String(vars.establishmentId) : null, from: `${inst.title} · ${node.label}` });
         continue;

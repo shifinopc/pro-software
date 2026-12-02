@@ -2771,14 +2771,24 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
           return v == null || String(v).trim() === "" ? null : String(v).trim();
         };
         const number2 = pick2("numberVar"), issue2 = pick2("issueVar"), expiry2 = pick2("expiryVar");
-        const person2 = inst.clientName || "Company";
+        /**
+         * WHOSE DOCUMENT IT IS. The client's, unless the field says otherwise.
+         *
+         * A setup collects certificates belonging to companies that are not the client: the
+         * parent being acquired arrives with its own registration, articles and audit. Filed
+         * under the client they collide with the client's own — same company, same type — and
+         * the last write wins, which on a Commercial Registration means a client's certificate
+         * replaced by the parent's.
+         */
+        const person2 = (cap.personVar ? String(vars2[String(cap.personVar)] ?? "").trim() : "")
+          || inst.clientName || "Company";
         const estab2 = vars2.establishmentId ? String(vars2.establishmentId) : null;
         const lead2 = dt2?.leadDays ?? 30;
         const ms2 = expiry2 ? new Date(expiry2).getTime() : NaN;
         const days2 = isNaN(ms2) ? 0 : Math.round((ms2 - Date.now()) / 86400000);
         const status2 = isNaN(ms2) ? "valid" : days2 < 0 ? "overdue" : days2 <= lead2 ? "expiring" : "valid";
         const have2 = await prisma.document.findFirst({
-          where: { docType: type2, companyId: inst.companyId, employeeId: null, establishmentId: estab2, supersededAt: null },
+          where: { docType: type2, companyId: inst.companyId, person: person2, employeeId: null, establishmentId: estab2, supersededAt: null },
           orderBy: [{ expiryDate: "desc" }],
         });
         const custom2: any = { ...((have2?.customData as any) ?? {}), filePath: file2.path, filePathName: file2.name ?? null };

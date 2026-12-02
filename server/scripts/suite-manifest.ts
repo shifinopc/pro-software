@@ -359,6 +359,9 @@ export const TOOLS: string[] = [
   "holder-docs-check",
   // Files the certificates the finished runs are already holding. --apply to write.
   // Every shell company's registration and articles, under its own name. --apply to write.
+  // The parent company's registration, articles and audit, under the parent's name.
+  // --apply to write.
+  "file-parent-docs",
   "file-shell-docs",
   "backfill-setup-docs",
   // A carried field can read one cell of a table, and never throws.

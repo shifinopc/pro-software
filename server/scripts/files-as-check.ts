@@ -21,6 +21,10 @@ assert.ok(/String\(c\.filesAs \?\? ""\)\.trim\(\)/.test(src),
   "the engine no longer reads filesAs — named attachments would stay on the run");
 assert.ok(/employeeId: null, establishmentId: estab2/.test(src),
   "a filesAs document is no longer company-scoped; a setup certificate would land on a person");
+assert.ok(/cap\.personVar \? String\(vars2\[String\(cap\.personVar\)\]/.test(src),
+  "a filesAs document no longer follows personVar — a parent company's papers would be filed as the client's");
+assert.ok(/docType: type2, companyId: inst\.companyId, person: person2/.test(src),
+  "a filesAs document is no longer matched on its subject — the parent's CR would overwrite the client's");
 
 const types = new Set((await prisma.documentType.findMany({ select: { name: true } })).map(t => t.name));
 const tpls = await prisma.workflowTemplate.findMany({ where: { retired: false } });
