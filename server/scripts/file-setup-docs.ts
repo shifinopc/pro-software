@@ -25,6 +25,10 @@ const APPLY = process.argv.includes("--apply");
 /** step · the attachment · what it is · where its number and dates are recorded */
 const RULES: { step: string; field: string; filesAs: string; numberVar?: string; issueVar?: string; expiryVar?: string }[] = [
   { step: "cr_issued", field: "aoaDoc", filesAs: "Articles of Association" },
+  // The client's own national address, which the registrar asks for and which the firm then has
+  // to produce again at every portal registration that follows. Filed under the client, with no
+  // personVar: it is the client's address, not a third party's.
+  { step: "cr_request", field: "crCompanyAddressDoc", filesAs: "National Address Certificate" },
   { step: "tradename", field: "misaLicenceDoc", filesAs: "MISA Investment Licence",
     numberVar: "misaLicenceNo", issueVar: "misaLicenceIssued", expiryVar: "misaLicenceExpiry" },
 ];
