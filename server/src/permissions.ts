@@ -53,8 +53,33 @@ export const MODULES = [
 ] as const;
 export type PermModule = (typeof MODULES)[number];
 
-export const ACTIONS = ["View", "Create", "Edit", "Approve", "Delete", "Export"] as const;
+/**
+ * Six verbs — and one scope.
+ *
+ * "Everyone" is not a verb. The other six answer "may this person do X", and the firm needed to
+ * answer a different question: WHOSE deals they may see. Until now that had exactly two answers and
+ * neither was the one being asked for — a rep saw their own book (or their team's, if they led one),
+ * and seeing the firm's pipeline meant being made an admin, which hands over the user list, the
+ * settings and the money. A sales manager who should read every deal is not an administrator.
+ *
+ * So it is a cell on the same grid, read by the deal surfaces instead of by a route. It is offered
+ * only on the modules where a whole-firm view is a real thing (`SCOPE_WIDE`) and is drawn dead
+ * everywhere else, exactly as Approve is on the Dashboard. It grants nothing on its own: without
+ * Pipeline View there is no board to widen.
+ */
+export const ACTIONS = ["View", "Create", "Edit", "Approve", "Delete", "Export", "Everyone"] as const;
 export type PermAction = (typeof ACTIONS)[number];
+
+/**
+ * The modules where "Everyone" means something. One, for now: the pipeline board and the deal
+ * surfaces behind it, which share a single scoping rule (`dealVisibility` in index.ts).
+ *
+ * Deliberately NOT every module with an owner column. Tasks are scoped by the team machinery and
+ * widening them is a different decision; Clients are visible to every officer already. A scope
+ * permission on a module nothing reads it for is the same lie as an Approve box with nothing to
+ * approve.
+ */
+export const SCOPE_WIDE: readonly PermModule[] = ["Pipeline"];
 
 /** Role id → the label the matrix is keyed by. The grid is stored under display names. */
 export const ROLE_LABEL: Record<string, string> = {
@@ -238,8 +263,16 @@ const APPEND_ONLY: Partial<Record<PermModule, PermAction[]>> = {
   "Activity Log": ["Create", "Edit", "Approve", "Delete"],
 };
 
-export const presetFor = (label: string, mod: PermModule): number[] =>
-  TUNE[label]?.[mod] ?? PRESET[label] ?? [1, 0, 0, 0, 0, 0];
+/**
+ * PADDED, not re-typed in sixty places. Every preset above is six numbers because six is what the
+ * actions were; anything added after them defaults OFF, which for a scope permission is the only
+ * safe direction — a tick nobody made must not hand a rep the firm's pipeline on deploy day.
+ */
+export const presetFor = (label: string, mod: PermModule): number[] => {
+  const row = TUNE[label]?.[mod] ?? PRESET[label] ?? [1, 0, 0, 0, 0, 0];
+  return row.length >= ACTIONS.length ? row
+    : [...row, ...Array(ACTIONS.length - row.length).fill(0)];
+};
 
 /** How long either cache is trusted. One number, so the grid and the exceptions never age apart. */
 const CACHE_MS = 30000;
@@ -760,7 +793,10 @@ export function coverageOf(stack: any[]): Coverage {
      */
     actions: Object.fromEntries(MODULES.map(m => {
       const got = verbs.get(m) ?? new Set<PermAction>();
-      return [m, ACTIONS.filter(a => a === "View" || a === "Export" || got.has(a))];
+      return [m, ACTIONS.filter(a => a === "View" || a === "Export"
+        // Not a route's action — see ACTIONS. Offered where a whole-firm view exists, dead elsewhere.
+        || (a === "Everyone" && SCOPE_WIDE.includes(m))
+        || got.has(a))];
     })) as Record<PermModule, PermAction[]>,
     modules: MODULES.map(m => ({ module: m, routes: counts.get(m) ?? 0 })),
     openPaths: openPaths.sort(),

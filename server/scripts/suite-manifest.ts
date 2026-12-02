@@ -366,6 +366,8 @@ export const TOOLS: string[] = [
   "backfill-setup-docs",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
+  // "Everyone" on Pipeline: off by preset, offered only where it means something, read in one place.
+  "everyone-pipeline-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",

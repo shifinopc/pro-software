@@ -2058,6 +2058,31 @@ function asAtFor(period?: string): string {
 }
 
 /**
+ * WHOSE DEALS MAY THIS PERSON SEE — the pipeline's own visibility question.
+ *
+ * Everywhere else the answer is `visibleUserIds`: your own work, your team's if you lead one, the
+ * firm's if you are an admin. The pipeline needed a fourth answer the team machinery cannot give —
+ * "everyone, and this person is not an administrator". A sales manager who must read every deal was
+ * either blind to most of the board or handed the user list, the settings and the money to get at
+ * it, and a permissions screen that can only say that is not asking the right question.
+ *
+ * So Pipeline carries an "Everyone" cell on the matrix (see permissions.ts) and this is the ONE
+ * place it is read. Per-person exceptions work on it like any other cell, which is the usual case:
+ * one manager, not a new role.
+ *
+ * It only ever WIDENS. A caller who already sees the firm is unaffected, and nothing here can
+ * narrow what the team rules allow — a scope permission that could take visibility away would be
+ * two rules deciding one question.
+ */
+async function dealVisibility(req: any, on?: string) {
+  const vis = await visibleUserIds(req.auth, on);
+  if (vis.ids === null) return vis;
+  return (await can(req.auth?.role, "Pipeline", "Everyone", req.auth?.sub))
+    ? { ids: null as string[] | null, scope: "firm" as const, on: vis.on }
+    : vis;
+}
+
+/**
  * THE CLIENTS A CALLER MAY SEE, or null for "all of them".
  *
  * Named for sales because sales was the only scoped role when it was written, and the name was
@@ -2115,7 +2140,7 @@ async function salesCompanyIds(req: any, on?: string): Promise<string[] | null> 
  */
 async function dealCompanyIds(req: any, on?: string): Promise<string[] | null> {
   if (!["sales", "pro_officer"].includes(String(req.auth?.role ?? ""))) return null;
-  const vis = await visibleUserIds(req.auth, on);
+  const vis = await dealVisibility(req, on);
   // A firm-wide answer means no clamp at all, whatever the role: an admin who also holds
   // pro_officer must not be narrowed by the role test above.
   if (vis.ids === null) return null;
@@ -2778,7 +2803,7 @@ app.get("/api/activities", requireAuth, requireStaff, requireReadRole("super_adm
 // and there is no period to pick — every figure that is about a month says so in its own name.
 app.get("/api/crm-dashboard", requireAuth, requireStaff, requireReadRole("super_admin", "admin", "pro_officer", "sales"), async (req, res) => {
   const scoped = await dealCompanyIds(req as any);
-  const vis = await visibleUserIds((req as any).auth);
+  const vis = await dealVisibility(req as any);
   // WHOSE TARGET, decided by the SAME rule the Performance report uses — the firm's, or the one
   // team you lead, or your own. Resolved here rather than inside the dashboard module so there is
   // one rule in one place; a second copy is how two screens end up measuring against two targets
@@ -2853,7 +2878,7 @@ app.get("/api/sales-report", requireAuth, requireStaff, requireReadRole("super_a
   // date has been typed in yet — so the current team is the best available truth for a live period.
   const on = asAtFor(period);
   const scoped = await dealCompanyIds(req as any, on);
-  const vis = await visibleUserIds((req as any).auth, on);
+  const vis = await dealVisibility(req as any, on);
   const asked = String(req.query.ownerId ?? "").trim() || null;
   const ownerId = vis.ids === null ? asked : (asked && vis.ids.includes(asked) ? asked : null);
   const ownerIds = ownerId ? null : vis.ids;

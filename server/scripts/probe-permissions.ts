@@ -20,7 +20,7 @@
  * real firm's permission grid. It puts back exactly what was there, and deletes the rows it created.
  */
 import { prisma } from "../src/db.js";
-import { can, permFor, invalidatePermissions, presetFor } from "../src/permissions.js";
+import { can, permFor, invalidatePermissions, presetFor, ACTIONS } from "../src/permissions.js";
 import { resolveEffectiveRole } from "../src/auth.js";
 
 let bad = 0;
@@ -129,13 +129,14 @@ async function main() {
     }
 
     console.log("\nand the presets are the shape the code expects");
-    // Six actions, in the order ACTIONS declares. A preset of the wrong length silently reads as
-    // "false" for whatever fell off the end.
+    // One number per action, in the order ACTIONS declares. A preset of the wrong length silently
+    // reads as "false" for whatever fell off the end — which is why presetFor pads rather than
+    // trusting sixty hand-written arrays to be re-typed every time an action is added.
     for (const label of ["Super Admin", "Admin", "PRO Officer", "Accountant", "Sales", "Client Admin"]) {
       const row = presetFor(label, "Clients" as any);
-      if (row.length !== 6) fail(`preset for ${label} has ${row.length} actions, expected 6`);
+      if (row.length !== ACTIONS.length) fail(`preset for ${label} has ${row.length} actions, expected ${ACTIONS.length}`);
     }
-    ok("every role preset has six actions");
+    ok(`every role preset has ${ACTIONS.length} actions`);
   } finally {
     await restore();
   }

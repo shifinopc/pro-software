@@ -5919,7 +5919,7 @@
                      it. The view switcher after it stays: which view is still his to choose. -->
                 <sc-if value="{{ pipShowScope }}" hint-placeholder-val="{{ true }}">
                   <span onClick="{{ pipPickMine }}" style="font-size:11px; font-weight:600; color:{{ pipMineColor }}; background:{{ pipMineBg }}; padding:5px 10px; border-radius:99px; cursor:pointer;">My pipeline</span>
-                  <span onClick="{{ pipPickAll }}" style="font-size:11px; font-weight:600; color:{{ pipAllColor }}; background:{{ pipAllBg }}; padding:5px 10px; border-radius:99px; cursor:pointer;">Whole team</span>
+                  <span onClick="{{ pipPickAll }}" style="font-size:11px; font-weight:600; color:{{ pipAllColor }}; background:{{ pipAllBg }}; padding:5px 10px; border-radius:99px; cursor:pointer;">{{ pipAllLabel }}</span>
                   <span style="width:1px; background:#DDD9E6; margin:2px 6px;"></span>
                 </sc-if>
                 <sc-for list="{{ pipViews }}" as="v" hint-placeholder-count="3">
@@ -40032,6 +40032,11 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           const locked = setRoleSel === 'Super Admin' || dead;
           return { act, on, locked,
             title: appendLocked ? 'The audit trail is append-only — nothing may change it'
+              // "Everyone" is a scope, not a verb: it says WHOSE records this person sees, so it
+              // cannot borrow either sentence below without reading as nonsense.
+              : act === 'Everyone' ? (notHere ? mod + ' has no whole-firm view — it is scoped by team, or visible to everyone already'
+                  : on ? "Sees every " + mod.toLowerCase() + " record in the firm, not only their own or their team's"
+                  : "Sees only their own records, or their team's if they lead one")
               : notHere ? 'Nothing in ' + mod + ' can be ' + (act === 'Approve' ? 'approved' : act.toLowerCase() + 'd') + ' — there is no such action here'
               : (on ? act + ' is granted' : act + ' is not granted'),
             cellBg: on ? '#7C00FF' : (dead ? '#F3F1F7' : '#fff'), cellBorder: on ? '#7C00FF' : '#DDD9E6',
@@ -49506,7 +49511,13 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
       // it to what the caller may see, so this can only ever be narrower than "whole team".
       // Same rule as the follow-up queue's scope tabs: a control whose wider setting is not wider
       // for this role is a promise the server will refuse.
-      pipShowScope: _meRole !== 'pro_officer',
+      // …unless they have been GIVEN the whole board. "Everyone" on Pipeline is the permission that
+      // used to require making somebody an admin — so an officer who holds it gets the pill back,
+      // and the wider setting is genuinely wider for them because the server reads the same cell.
+      pipShowScope: _meRole !== 'pro_officer' || !!(_myPerm && _myPerm['Pipeline|Everyone']),
+      // What the wide setting actually shows this person. A team lead sees their team; somebody
+      // holding "Everyone" sees the firm, and calling that "Whole team" would understate it.
+      pipAllLabel: (_myPerm && _myPerm['Pipeline|Everyone']) ? 'Everyone' : 'Whole team',
       ...(() => {
         const OPTS9 = [
           ['newest', 'Newest first'],
