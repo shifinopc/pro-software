@@ -43254,10 +43254,33 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
                     const rs4 = (Array.isArray(v4) ? v4 : [])
                       .filter(r4 => r4 && Object.keys(r4).some(k4 => String(r4[k4] == null ? '' : r4[k4]).trim()));
                     if (!rs4.length) continue;
+                    /**
+                     * A ROW IS NAMED BY ITS FIRST READABLE CELL, and a file is not one.
+                     *
+                     * Taking the first non-empty value printed "1 row · [object Object]" wherever a
+                     * table's leading cell was an attachment — the shell companies, the Premium
+                     * Residency holders. A row summarised as [object Object] is worse than no
+                     * summary: it says the record is there and tells the reader nothing, and it
+                     * reads as something broken rather than as a table worth opening.
+                     *
+                     * So: the first cell that is actually text. Failing that, the name of the first
+                     * file in it, because "cr.pdf" at least says which row this is.
+                     */
+                    const cell4 = (r4) => {
+                      for (const v5 of Object.values(r4)) {
+                        if (v5 == null || typeof v5 === 'object') continue;
+                        if (String(v5).trim()) return String(v5).trim();
+                      }
+                      for (const v5 of Object.values(r4)) {
+                        const f5 = Array.isArray(v5) ? v5[0] : v5;
+                        if (f5 && typeof f5 === 'object' && (f5.name || f5.path)) return String(f5.name || 'attachment');
+                      }
+                      return '';
+                    };
                     out4.push({
                       ansLabel: lab4, ansHasFiles: false, ansFiles: [],
                       ansText: rs4.length + (rs4.length === 1 ? ' row' : ' rows') + ' \u00b7 '
-                        + rs4.map(r4 => String(Object.values(r4).find(x4 => String(x4 == null ? '' : x4).trim()) || '')).join(', '),
+                        + rs4.map(cell4).filter(Boolean).join(', '),
                     });
                     continue;
                   }
