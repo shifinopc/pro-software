@@ -368,6 +368,9 @@ export const TOOLS: string[] = [
   "carried-path-check",
   // "Everyone" on Pipeline: off by preset, offered only where it means something, read in one place.
   "everyone-pipeline-check",
+  // Who may read the firm's whole pipeline — the firm's answer to that cell. --apply to write,
+  // --off to take it back.
+  "grant-pipeline-everyone",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.
   // A database already in that state reports nothing. --apply to write.
   "reconcile-setup-flows",
