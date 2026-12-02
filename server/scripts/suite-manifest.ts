@@ -350,6 +350,9 @@ export const TOOLS: string[] = [
   // Shape 13 records the reservation and the client's MISA licence rather than running either.
   // --apply to write.
   "ent-tradename-misa",
+  // Setup certificates that are documents in their own right. --apply to write.
+  "file-setup-docs",
+  "files-as-check",
   // A carried field can read one cell of a table, and never throws.
   "carried-path-check",
   // Says what the six flows should ASK and makes it so — the only one here safe to run anywhere.

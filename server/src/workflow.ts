@@ -2736,6 +2736,79 @@ export async function completeTask(taskId: string, opts: { actor?: string; actor
     logActivity({ type: "alert", message: `⚠ "${task.title}" completed but its document could not be updated — ${String(e?.message ?? e).slice(0, 160)}` });
   }
 
+  /**
+   * AN ATTACHMENT THAT IS A DOCUMENT IN ITS OWN RIGHT.
+   *
+   * A step files ONE document — the one `docType` names — and every other attachment on it rides
+   * along underneath that one as an extra. That is right where the extras are second copies of the
+   * same certificate: the CR in Arabic belongs under the CR.
+   *
+   * It is wrong where the step collects a DIFFERENT document. The Articles of Association are not
+   * a copy of the Commercial Registration, and a client's existing MISA licence is not a copy of
+   * their trade name reservation. Filed as extras they never appear in Documents under their own
+   * type, never count toward compliance, and never get a renewal date — they are an attachment on
+   * a workflow run, which is the one place nobody outside this office looks.
+   *
+   * So a files field may name its own type with `filesAs`, and say which fields carry that
+   * document's number and dates. Company documents only: everything a setup collects belongs to
+   * the client, not to a person, and guessing a person from a company step is how a certificate
+   * ends up on somebody's employee card.
+   */
+  try {
+    const node2 = getNode(g, task.nodeId);
+    const caps2: any[] = Array.isArray(task.captures) ? (task.captures as any[]) : [];
+    const named2 = caps2.filter(c => c?.var && String(c.type) === "files" && String(c.filesAs ?? "").trim());
+    if (named2.length && inst.companyId) {
+      const vars2 = { ...(inst.variables as any ?? {}), ...(opts.variables ?? {}) };
+      for (const cap of named2) {
+        const raw2 = (opts.variables ?? {})[cap.var] ?? vars2[cap.var];
+        const file2 = Array.isArray(raw2) ? raw2.find((f: any) => f && typeof f.path === "string" && f.path.startsWith("/")) : null;
+        if (!file2) continue;
+        const type2 = String(cap.filesAs).trim();
+        const dt2 = await prisma.documentType.findFirst({ where: { name: type2 } });
+        const pick2 = (k: string) => {
+          const v = vars2[String(cap[k] ?? "")];
+          return v == null || String(v).trim() === "" ? null : String(v).trim();
+        };
+        const number2 = pick2("numberVar"), issue2 = pick2("issueVar"), expiry2 = pick2("expiryVar");
+        const person2 = inst.clientName || "Company";
+        const estab2 = vars2.establishmentId ? String(vars2.establishmentId) : null;
+        const lead2 = dt2?.leadDays ?? 30;
+        const ms2 = expiry2 ? new Date(expiry2).getTime() : NaN;
+        const days2 = isNaN(ms2) ? 0 : Math.round((ms2 - Date.now()) / 86400000);
+        const status2 = isNaN(ms2) ? "valid" : days2 < 0 ? "overdue" : days2 <= lead2 ? "expiring" : "valid";
+        const have2 = await prisma.document.findFirst({
+          where: { docType: type2, companyId: inst.companyId, employeeId: null, establishmentId: estab2, supersededAt: null },
+          orderBy: [{ expiryDate: "desc" }],
+        });
+        const custom2: any = { ...((have2?.customData as any) ?? {}), filePath: file2.path, filePathName: file2.name ?? null };
+        if (have2) {
+          await prisma.document.update({
+            where: { id: have2.id },
+            data: { customData: custom2, docNumber: number2 ?? have2.docNumber, issueDate: issue2 ?? have2.issueDate,
+              expiryDate: expiry2 ?? have2.expiryDate, status: status2, daysLeft: days2 },
+          });
+          await prisma.workflowLog.create({ data: { instanceId: inst.id, nodeId: task.nodeId, action: "document.updated",
+            detail: `${type2} for ${person2} — file from "${cap.label ?? cap.var}"`, actor: opts.actor ?? "engine", at: nowISO() } }).catch(() => {});
+        } else {
+          const made2 = await prisma.document.create({
+            data: { companyId: inst.companyId, person: person2, employeeId: null, establishmentId: estab2, docType: type2,
+              docNumber: number2, issueDate: issue2, expiryDate: expiry2, issuingAuthority: dt2?.authority ?? null,
+              customData: custom2, status: status2, daysLeft: days2 },
+          });
+          await prisma.workflowLog.create({ data: { instanceId: inst.id, nodeId: task.nodeId, action: "document.created",
+            detail: `${type2} filed for ${person2} from "${cap.label ?? cap.var}" (${made2.id})`, actor: opts.actor ?? "engine", at: nowISO() } }).catch(() => {});
+          logActivity({ type: "compliance", message: `${type2} filed for ${person2} from "${task.title}"` });
+        }
+      }
+    }
+  } catch (e: any) {
+    // Same rule as the write-back above: the officer did their part, so the step closes — but the
+    // failure is on the run rather than nowhere.
+    await prisma.workflowLog.create({ data: { instanceId: inst.id, nodeId: task.nodeId, action: "document.write_failed",
+      detail: "filesAs: " + String(e?.message ?? e).slice(0, 380), actor: "engine", at: nowISO() } }).catch(() => {});
+  }
+
   // WHERE IT GOES IS DECIDED BEFORE IT IS MARKED DONE. nextTargets refuses to route a branch nobody
   // chose, and a refusal AFTER the status write closes the step with nothing opened — the run is
   // then stranded, which is a worse failure than the silent fan-out that refusal replaced. Deciding
