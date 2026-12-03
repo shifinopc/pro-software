@@ -10,6 +10,7 @@
  * with one forgetful writer is confidently wrong, which is worse than absent.
  */
 import { prisma } from "./db.js";
+import { scoreOpenLeads } from "./leadscore.js";
 
 export async function recordLifecycle(db: any, args: {
   companyId: string;
@@ -184,6 +185,14 @@ export type LeadLine = {
   name: string; owner: string; lifecycle: string; stage: string;
   /** What they came for, as the lead carries it — the whole list, not one of them. */
   product: string;
+  /**
+   * Hot, Warm or Cold — and BLANK for a lead that is no longer open. A band is only computed for
+   * the open book, so printing one beside a company that became a client in March would be a
+   * figure about today attached to a row about then.
+   */
+  band: string;
+  /** True where that word came from a PERSON rather than from the score. */
+  bandIsRated: boolean;
   deal: string; valueMinor: number | null; currency: string;
   source: string; campaign: string; city: string; phone: string; email: string;
   /** What the period did to it — the movement this lead was counted in, in words. */
@@ -222,6 +231,66 @@ async function openLeadsByStage(companyIds: string[]): Promise<{ rows: { name: s
     // Pipeline order, with the un-carded leads last — they are not a stage, they are the gap.
     .sort((a, b) => (order.get(a.name) ?? 99) - (order.get(b.name) ?? 99) || a.name.localeCompare(b.name));
   return { rows, byStage };
+}
+
+/**
+ * HOW HOT THE OPEN BOOK IS — the same three words the Leads screen shows on every row.
+ *
+ * TWO SOURCES, ONE ANSWER, and the order matters: the score is computed from reachability,
+ * recency and whether a deal carries a number — everything EXCEPT what the client actually said.
+ * "They sign this month" moves nothing in that model, so a human who has typed an answer wins and
+ * the score only fills the silence. Exactly the rule `_bandOf9` applies on the Leads screen, so a
+ * lead counted Hot here is the lead wearing the Hot flag there; two rules for one word is how a
+ * report comes to disagree with the screen it was opened from.
+ *
+ * THREE WORDS THAT PARTITION THE BOOK. Every open lead is in exactly one of them, so the three
+ * add up to the figure beside them — which is the whole reason to draw them as a strip.
+ *
+ * "Not judged" is deliberately NOT a fourth band here, although the Leads screen leaves that cell
+ * blank on a row. On a row it means "this screen has not been told yet"; across the whole book it
+ * would mean a bucket that is always empty, because the score reaches every open lead and always
+ * lands on one of the three. The honest version of that number is `unrated` below: how many of
+ * them no PERSON has ever rated, which is the one figure on this strip somebody can clear. It
+ * overlaps the three rather than partitioning with them, so it is a sentence under the tiles and
+ * not a tile — a fourth box on a strip of four reads as a quarter of the book, and it is not.
+ *
+ * AS AT TODAY, like the stage tally beside it and unlike the columns above: a score is computed
+ * from today's interactions, and there is no way to ask it what it would have said in March.
+ */
+const BAND_WORDS: { key: string; name: string }[] = [
+  { key: "hot", name: "Hot" },
+  { key: "warm", name: "Warm" },
+  { key: "cold", name: "Cold" },
+  // Only ever non-zero if a lead were opened between the two queries below. Kept so that such a
+  // lead is still COUNTED somewhere — a strip whose tiles quietly drop a row is worse than a
+  // fourth tile nobody normally sees, and the screen hides this one while it is empty.
+  { key: "none", name: "Not judged" },
+];
+
+async function openLeadsByBand(companyIds: string[]): Promise<{ rows: { key: string; name: string; count: number }[]; unrated: number; byBand: Map<string, string[]> }> {
+  const open = await prisma.company.findMany({
+    where: { id: { in: companyIds }, lifecycle: { in: ["lead", "prospect"] } },
+    select: { id: true, qualPriority: true },
+  });
+  const byBand = new Map<string, string[]>([...BAND_WORDS.map(b => [b.key, [] as string[]] as const), ["unrated", [] as string[]]]);
+  if (!open.length) return { rows: BAND_WORDS.map(b => ({ ...b, count: 0 })), unrated: 0, byBand };
+
+  // Scored in one pass for the whole firm — the function has no scope argument and adding one to
+  // save a few rows here would be a second definition of "open lead".
+  const scored = new Map((await scoreOpenLeads()).map(s => [s.companyId, s.band]));
+  // A value outside the three falls THROUGH to the score rather than landing in one of them: the
+  // column is validated at both routes that write it, so anything else came from somewhere else.
+  const TYPED: Record<string, string> = { high: "hot", medium: "warm", low: "cold" };
+  for (const c of open) {
+    const typed = TYPED[String(c.qualPriority ?? "").trim()];
+    byBand.get(typed ?? scored.get(c.id) ?? "none")!.push(c.id);
+    if (!typed) byBand.get("unrated")!.push(c.id);
+  }
+  return {
+    rows: BAND_WORDS.map(b => ({ ...b, count: byBand.get(b.key)!.length })),
+    unrated: byBand.get("unrated")!.length,
+    byBand,
+  };
 }
 
 /**
@@ -305,6 +374,10 @@ export async function leadStatusReport(opts: {
   rows: LeadStatusRow[];
   totals: Omit<LeadStatusRow, "groupKey" | "group" | "listed">;
   stages: { name: string; count: number }[];
+  /** How hot the open book is, as at today. The three partition it; see openLeadsByBand. */
+  bands: { key: string; name: string; count: number }[];
+  /** How many of those no PERSON has rated — overlaps the bands, so it is not one of them. */
+  unrated: number;
   detail?: { id: string; name: string; owner: string; stage: string }[];
   leads?: LeadLine[];
   from: string; to: string; since: string | null;
@@ -323,7 +396,7 @@ export async function leadStatusReport(opts: {
     select: { id: true, ownerId: true, service: true },
   });
   if (!cos.length) {
-    return { rows: [], totals: { newLeads: 0, toProspect: 0, toClient: 0, lost: 0, openAtEnd: 0 }, stages: [], from, to, since: null };
+    return { rows: [], totals: { newLeads: 0, toProspect: 0, toClient: 0, lost: 0, openAtEnd: 0 }, stages: [], bands: BAND_WORDS.map(b => ({ ...b, count: 0 })), unrated: 0, from, to, since: null };
   }
   const ownerOf = new Map(cos.map(c => [c.id, c.ownerId ?? null]));
   /**
@@ -332,7 +405,7 @@ export async function leadStatusReport(opts: {
    * 60 leads and do not know what 17 of them wanted" is the most actionable line on the report.
    */
   const NO_PRODUCT = "";
-  const OFF_LIST = " off-list";
+  const OFF_LIST = "off-list";
   /**
    * ONLY THE PRODUCTS THE FIRM HAS ACTUALLY ADDED GET A ROW OF THEIR OWN.
    *
@@ -465,9 +538,17 @@ export async function leadStatusReport(opts: {
   const first = await prisma.lifecycleTransition.findFirst({ orderBy: { changedAt: "asc" }, select: { changedAt: true } });
 
   const byStage = await openLeadsByStage(cos.map(c => c.id));
+  const byBand = await openLeadsByBand(cos.map(c => c.id));
   // A stage cell drills down too: "stage:Quoted" is 15 companies, and which 15 is the question.
   if (want?.bucket.startsWith("stage:")) {
     for (const id of byStage.byStage.get(want.bucket.slice(6)) ?? []) {
+      if (want.group === "all" || (productsOf.get(id) ?? []).includes(String(want.group ?? ""))) picked.add(id);
+    }
+  }
+  // And so does a band tile. "Not judged is 112" is a number whose whole value is the list under
+  // it — nobody can work a tally, they work the names.
+  if (want?.bucket.startsWith("band:")) {
+    for (const id of byBand.byBand.get(want.bucket.slice(5)) ?? []) {
       if (want.group === "all" || (productsOf.get(id) ?? []).includes(String(want.group ?? ""))) picked.add(id);
     }
   }
@@ -544,6 +625,11 @@ export async function leadStatusReport(opts: {
     const nextOf = new Map(nextFus.map(i => [i.companyId, i]));
     const todayDay = new Date().toISOString().slice(0, 10);
     const LIFE: Record<string, string> = { lead: "Lead", prospect: "Prospect", client: "Client", lost: "Lost" };
+    // The same three words the strip counts, turned back into a lookup per company. Built from
+    // the map the tiles were counted from, so a lead printed Hot here is inside the Hot figure.
+    const bandOf = new Map<string, string>();
+    for (const b of BAND_WORDS) for (const id of byBand.byBand.get(b.key) ?? []) bandOf.set(id, b.name);
+    const unratedIds = new Set(byBand.byBand.get("unrated") ?? []);
 
     leads = cos2.map(c => {
       const d = dealOf.get(c.id);
@@ -557,6 +643,8 @@ export async function leadStatusReport(opts: {
         // here would print the same company twice to agree with a summary that counts it once.
         product: (productsOf.get(c.id) ?? []).filter(Boolean).join(", "),
         lifecycle: LIFE[String(c.lifecycle)] ?? String(c.lifecycle ?? ""),
+        band: bandOf.get(c.id) ?? "",
+        bandIsRated: bandOf.has(c.id) && !unratedIds.has(c.id),
         stage: c.lifecycle === "client" ? "Client"
           : c.lifecycle === "lost" ? "Lost"
           : (d?.stage?.name ?? "No deal yet"),
@@ -594,5 +682,5 @@ export async function leadStatusReport(opts: {
       || a.name.localeCompare(b.name));
   }
 
-  return { rows: out, totals, stages: byStage.rows, detail, leads, from, to, since: first?.changedAt.slice(0, 10) ?? null };
+  return { rows: out, totals, stages: byStage.rows, bands: byBand.rows, unrated: byBand.unrated, detail, leads, from, to, since: first?.changedAt.slice(0, 10) ?? null };
 }

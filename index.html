@@ -7498,6 +7498,93 @@
           </div>
         </sc-if>
 
+        <!-- ══ HOW HOT THE OPEN BOOK IS ═══════════════════════════════════════════════════
+             The report counted what MOVED. This says what is still sitting there and how warm it
+             is — the question the funnel above cannot answer, and the one a manager asks first.
+             Four fixed tiles, same three words and the same colours the Leads screen flags each
+             row with, so Hot here and the Hot pill there are one idea.
+
+             ABOVE THE FUNNEL and outside the lrHasRows gate: a month in which nothing moved still
+             has a book, and "nothing moved and 112 leads are unjudged" is the most useful pair of
+             sentences this screen can print.
+
+             THE THREE ADD UP TO THE FIGURE BESIDE THEM. Every open lead is in exactly one of
+             them, which is the only reason a strip like this is worth drawing. What no PERSON has
+             rated is the line underneath instead of a fourth tile: it overlaps all three, and a
+             fourth box here would read as a quarter of the book.
+
+             WRITTEN OUT RATHER THAN LOOPED. This runtime folds a near-static style attribute into
+             a shared class, and a bound colour then freezes on whichever copy rendered first — the
+             Leads row flags are three fixed blocks for exactly that reason. Three is a closed
+             vocabulary anyway, so there is nothing a loop would save. -->
+        <sc-if value="{{ lrHasBands }}" hint-placeholder-val="{{ true }}">
+          <div style="border:1px solid #F1EEF7; border-radius:16px; overflow:hidden;">
+            <div style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:#FBFAFE; border-bottom:1px solid #F1EEF7; font-size:9.5px; font-weight:800; letter-spacing:.1em; color:#A9A6B4;">
+              <span style="flex:1;">HOW HOT THE OPEN BOOK IS &mdash; AS AT TODAY</span>
+              <span>{{ lrBandTotal }} OPEN</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; background:#F1EEF7;">
+              <div onClick="{{ lrHotOpen }}" title="Judged hot by whoever spoke to them, or scoring 70+ where nobody has judged them. Opens the names." style="background:#fff; border-left:3px solid #C0353A; padding:13px 15px; cursor:pointer;" style-hover="background:#FFFAFA;">
+                <div style="display:flex; align-items:baseline; gap:7px;">
+                  <span style="font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; line-height:1; color:#C0353A;">{{ lrHotN }}</span>
+                  <span style="font-size:11px; color:#A9A6B4;">{{ lrHotPct }}</span>
+                </div>
+                <div style="margin-top:7px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#C0353A;">Hot {{ lrHotMark }}</div>
+                <div style="margin-top:2px; font-size:10.5px; color:#8C8899;">Ready to be pushed</div>
+              </div>
+              <div onClick="{{ lrWarmOpen }}" title="Judged warm, or scoring 40&ndash;69 where nobody has judged them. Opens the names." style="background:#fff; border-left:3px solid #E0A726; padding:13px 15px; cursor:pointer;" style-hover="background:#FFFDF8;">
+                <div style="display:flex; align-items:baseline; gap:7px;">
+                  <span style="font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; line-height:1; color:#B7791F;">{{ lrWarmN }}</span>
+                  <span style="font-size:11px; color:#A9A6B4;">{{ lrWarmPct }}</span>
+                </div>
+                <div style="margin-top:7px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#B7791F;">Warm {{ lrWarmMark }}</div>
+                <div style="margin-top:2px; font-size:10.5px; color:#8C8899;">Worth a call this week</div>
+              </div>
+              <div onClick="{{ lrColdOpen }}" title="Judged cold, or scoring under 40 where nobody has judged them. Opens the names." style="background:#fff; border-left:3px solid #C9C6D2; padding:13px 15px; cursor:pointer;" style-hover="background:#FCFBFE;">
+                <div style="display:flex; align-items:baseline; gap:7px;">
+                  <span style="font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; line-height:1; color:#6F6C7A;">{{ lrColdN }}</span>
+                  <span style="font-size:11px; color:#A9A6B4;">{{ lrColdPct }}</span>
+                </div>
+                <div style="margin-top:7px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#6F6C7A;">Cold {{ lrColdMark }}</div>
+                <div style="margin-top:2px; font-size:10.5px; color:#8C8899;">Parked, not lost</div>
+              </div>
+            </div>
+            <!-- WHAT NO PERSON HAS RATED. The one number on this strip anybody can clear, and the
+                 reason it is a sentence rather than a tile is above. Hidden at zero — a line that
+                 says "0 of these" is a line nobody needs to read. -->
+            <sc-if value="{{ lrUnratedShown }}" hint-placeholder-val="{{ true }}">
+              <div onClick="{{ lrUnratedOpen }}" title="Their flag came from the score, not from a person. Opens the names." style="display:flex; align-items:center; gap:8px; padding:10px 15px; border-top:1px solid #F1EEF7; background:#FCFAFF; cursor:pointer; font-size:11px; color:#5B21B6;" style-hover="background:#F8F2FF;">
+                <span style="font-weight:800;">{{ lrUnratedN }}</span>
+                <span style="color:#6F6C7A;">{{ lrUnratedWords }}</span>
+                <span style="flex:1;"></span>
+                <span style="font-weight:700;">{{ lrUnratedCta }}</span>
+              </div>
+            </sc-if>
+            <!-- Only if a lead slipped in between the two queries behind the tiles; see the band
+                 helper. Drawn so that such a row is never silently dropped from the strip. -->
+            <sc-if value="{{ lrNoneShown }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ lrNoneOpen }}" title="Neither a person nor the score has reached these yet. Opens the names." style="display:flex; align-items:center; gap:8px; padding:10px 15px; border-top:1px solid #F1EEF7; font-size:11px; color:#6F6C7A; cursor:pointer;">
+                <span style="font-weight:800;">{{ lrNoneN }}</span>
+                <span>not judged at all yet {{ lrNoneMark }}</span>
+              </div>
+            </sc-if>
+            <sc-if value="{{ lrBandPanel }}" hint-placeholder-val="{{ false }}">
+              <div style="padding:6px 14px 12px 22px; background:#FCFBFE; border-top:1px solid #F1EEF7;">
+                <div style="font-size:9px; font-weight:800; letter-spacing:.1em; color:#A9A6B4; padding:6px 0;">{{ lrBandTitle }}</div>
+                <sc-if value="{{ lrBandLoading }}" hint-placeholder-val="{{ false }}"><div style="font-size:11px; color:#A9A6B4; padding:6px 0;">Fetching the names&hellip;</div></sc-if>
+                <sc-if value="{{ lrBandEmpty }}" hint-placeholder-val="{{ false }}"><div style="font-size:11px; color:#A9A6B4; padding:6px 0;">Nobody in this one.</div></sc-if>
+                <sc-for list="{{ lrBandRows }}" as="d" hint-placeholder-count="3">
+                  <div style="display:flex; align-items:baseline; gap:10px; padding:4px 0;">
+                    <span style="flex:1; font-size:11.5px; color:#2E2937; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ d.name }}</span>
+                    <span style="font-size:10px; color:#A9A6B4; width:150px; flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ d.owner }}</span>
+                    <span style="font-size:10px; font-weight:700; color:#7C00FF; width:90px; flex-shrink:0; text-align:right;">{{ d.stage }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
         <sc-if value="{{ lrHasRows }}" hint-placeholder-val="{{ true }}">
           <div style="border:1px solid #F1EEF7; border-radius:16px; overflow:hidden;">
             <div style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:#FBFAFE; border-bottom:1px solid #F1EEF7; font-size:9.5px; font-weight:800; letter-spacing:.1em; color:#A9A6B4;">
@@ -44185,7 +44272,11 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
             bg: openKey9 && openKey9.indexOf(r9.groupKey + '|') === 0 ? '#FBFAFE' : '#fff',
             ...cells9(r9.groupKey, r9.group),
           })),
-          ...cells9('all', 'everyone'),
+          // THE TOTAL ROW'S OWN EXPANDER, and only for its own five columns. The stage rows and
+          // the band tiles share this one open-cell state and draw their own panels, so without
+          // the guard their names also appeared a second time underneath the totals.
+          ...(() => { const c9 = cells9('all', 'everyone');
+            return { ...c9, dOpen: c9.dOpen && BUCKETS9.some(b9 => openKey9 === 'all|' + b9[0]) }; })(),
           // A LEAD WANTING TWO THINGS IS ON TWO ROWS AND IS STILL ONE LEAD, so the column does not
           // add up to the figure under it. Said on the screen, and only when it is actually true
           // of the period being read — a note that is always there is one nobody reads.
@@ -44206,6 +44297,56 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
             ...(() => { const p8 = panel9('all', 'everyone');
               return { dOpen: p8.isOpen && openKey9 === 'all|stage:' + s8.name, dLoading: p8.loading, dRows: p8.rows, dEmpty: p8.empty }; })(),
           })),
+          /**
+           * HOW HOT THE OPEN BOOK IS — the strip at the top.
+           *
+           * The server decides the band with the rule the Leads screen uses (a typed answer wins,
+           * the score fills the silence, and neither is "Not judged"), so the tile and the pill on
+           * the row cannot disagree. Four fixed keys, so these are four fixed values rather than a
+           * list — see the markup for why a loop would have been worse.
+           *
+           * The percentage is of the OPEN BOOK, not of the period: the tiles count what is sitting
+           * there today, and dividing them by last month's arrivals would read as a conversion
+           * rate for a figure that is not one. Hidden under five, same floor as the rate column —
+           * "33% hot" off three leads is a number people quote and it is not one.
+           */
+          ...(() => {
+            const B9 = (D9 && Array.isArray(D9.bands)) ? D9.bands : [];
+            const unrated9 = (D9 && typeof D9.unrated === 'number') ? D9.unrated : 0;
+            const n9 = (k9) => { const r9 = B9.find(x9 => x9.key === k9); return r9 ? r9.count : 0; };
+            const tot9 = B9.reduce((a9, r9) => a9 + r9.count, 0);
+            const pct9 = (c9) => (tot9 >= 5 ? Math.round((c9 * 100) / tot9) + '%' : '');
+            // Which tile is open, if any — the SAME one-cell-at-a-time state the table's cells and
+            // the stage rows share, so opening a tile closes whatever was open below.
+            const bandKey9 = openKey9.indexOf('all|band:') === 0 ? openKey9.slice(9) : '';
+            const WORD9 = { hot: 'Hot', warm: 'Warm', cold: 'Cold', none: 'Not judged', unrated: 'Never rated by a person' };
+            const mark9 = (k9) => (bandKey9 === k9 ? '▾' : '');
+            return {
+              lrHasBands: tot9 > 0,
+              lrBandTotal: String(tot9),
+              lrHotN: String(n9('hot')), lrWarmN: String(n9('warm')), lrColdN: String(n9('cold')), lrNoneN: String(n9('none')),
+              lrHotPct: pct9(n9('hot')), lrWarmPct: pct9(n9('warm')), lrColdPct: pct9(n9('cold')),
+              lrHotMark: mark9('hot'), lrWarmMark: mark9('warm'), lrColdMark: mark9('cold'), lrNoneMark: mark9('none'),
+              lrHotOpen: pick9('all', 'band:hot'), lrWarmOpen: pick9('all', 'band:warm'),
+              lrColdOpen: pick9('all', 'band:cold'), lrNoneOpen: pick9('all', 'band:none'),
+              lrNoneShown: n9('none') > 0,
+              // "112 of the 174" rather than a bare 112: the proportion is the point, and the
+              // denominator is right there on the strip's own header.
+              // "All of these 174" rather than "174 of these 174", which is a sentence that makes
+              // a reader check the two numbers against each other before realising they are one.
+              lrUnratedN: unrated9 === tot9 ? 'All' : String(unrated9),
+              lrUnratedWords: 'of these ' + tot9 + (unrated9 === 1 ? ' has' : ' have')
+                + ' never been rated by a person — the score judged them',
+              lrUnratedCta: bandKey9 === 'unrated' ? 'Hide the names ▾' : 'Show the names',
+              lrUnratedShown: unrated9 > 0,
+              lrUnratedOpen: pick9('all', 'band:unrated'),
+              lrBandPanel: !!bandKey9,
+              lrBandTitle: bandKey9 ? (WORD9[bandKey9] || bandKey9) + ' — open leads, as at today' : '',
+              lrBandLoading: !!bandKey9 && detail9 === null,
+              lrBandRows: (bandKey9 && detail9) ? detail9.map(d9 => ({ name: d9.name, owner: d9.owner, stage: d9.stage })) : [],
+              lrBandEmpty: !!bandKey9 && detail9 !== null && detail9.length === 0,
+            };
+          })(),
           lrHasStages: !!(D9 && Array.isArray(D9.stages) && D9.stages.length),
           // THE DAY THE HISTORY STARTS, said on the screen. Everything here is counted from
           // LifecycleTransition, which began recording on a date — a range reaching before it is
@@ -44217,6 +44358,7 @@ const _unpaidSum = _dInv ? _dInv.filter(v2 => ['pending', 'overdue', 'unpaid'].i
           lrNote: 'One row per product on your Products list, plus "Not set". The Product box on a lead takes free text, so anything typed past the list counts under Other — open that row to see which leads, and add the product if you sell enough of it to want its own line. '
             + 'Grouped by the product on the lead today — nothing dates changes to that field, so this is what they are asking for now, not what they asked for then. '
             + 'Each client counts once per column however often it moved. "Still open" is its state as at the end date, not today. '
+            + 'How hot a lead is comes from whoever spoke to it where somebody has typed an answer, and from the score where nobody has, so the three add up to the open book. They count it AS AT TODAY, not as at the end of the period — a score is computed from the contact history as it stands today and cannot be asked what it would have said in March. '
             + 'The STATUS of a lead is its pipeline stage; every new lead enters the board as it is captured, and "No deal yet" is what is left of the ones captured before that. '
             + 'The rate is conversions IN the period over leads that arrived in it, so a client who arrived earlier can push it over 100%; it is a pace, not a cohort. Shown only from five leads up.',
           lrExport: () => {
